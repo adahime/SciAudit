@@ -101,4 +101,8 @@ I warmly invite researchers in metascience, statistical auditing, and scholarly 
 - **Open Source (`Apache-2.0`):** SciAudit is permissively licensed under the **Apache License, Version 2.0** (see [`LICENSE`](LICENSE)) — free to install, evaluate, modify, and integrate in academic labs, corporate workstations, and publishing pipelines with zero copyleft restrictions.
 - **Publisher Pilots & Confidential COPE Disclosures:** For turnkey submission-pipeline integration, custom rule calibration, or unconditional free COPE verification dossiers for embargoed register cases, see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md).
 
+## Responsible Use
+
+Static analysis flags — especially exploratory candidates in `--mode standard` — are engineering diagnostics, not automated determinations of research misconduct or author intent. Before publishing any finding or contacting a journal, verify every alert manually line-by-line against the published Methods text and executed code path, and follow COPE confidentiality norms for active manuscripts.
+
 **Author:** Xingyu Zhang · Independent Researcher · ORCID: [0009-0005-6181-7465](https://orcid.org/0009-0005-6181-7465)
