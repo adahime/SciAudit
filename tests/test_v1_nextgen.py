@@ -582,6 +582,21 @@ class TestV1NextGenArchitecture(unittest.TestCase):
             rep_clin = sciaudit.audit_directory(r2, profiles="clinical", mode="standard")
             self.assertTrue(any(a.rule_id == "CLIN-DEPLOY-004" for a in rep_clin.alerts))
 
+            # 4. Self-scan guard + Uncle Sam CLI banner on SciAudit's own package directory
+            pkg_dir = Path(sciaudit.__file__).resolve().parent
+            rep_self = sciaudit.audit_directory(pkg_dir, mode="fast-gate")
+            self.assertEqual(len(rep_self.alerts), 0)
+            self.assertTrue((rep_self.observed_facts or {}).get("self_scan_guard"))
+            import io
+            from contextlib import redirect_stdout
+            from sciaudit.cli import main as cli_main
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc_self = cli_main(["scan", str(pkg_dir), "--mode", "fast-gate"])
+            self.assertEqual(rc_self, 0)
+            self.assertIn("I WANT YOU", buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

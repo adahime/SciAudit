@@ -47,6 +47,27 @@ from .types import (
 
 VERSION = "1.0.0-beta"
 
+_SCIAUDIT_PKG_DIR: Path = Path(__file__).resolve().parent
+_SCIAUDIT_REPO_ROOT: Path | None = (
+    _SCIAUDIT_PKG_DIR.parent
+    if (_SCIAUDIT_PKG_DIR.parent / "pyproject.toml").is_file()
+    and (_SCIAUDIT_PKG_DIR.parent / "sciaudit" / "engine.py").is_file()
+    else None
+)
+
+
+def is_sciaudit_self_target(target: str | Path) -> bool:
+    """Return True when `target` points to SciAudit's own package or repository root."""
+    try:
+        resolved = Path(target).resolve()
+    except OSError:
+        return False
+    if resolved == _SCIAUDIT_PKG_DIR or _SCIAUDIT_PKG_DIR in resolved.parents:
+        return True
+    if _SCIAUDIT_REPO_ROOT is not None and resolved == _SCIAUDIT_REPO_ROOT:
+        return True
+    return False
+
 _HIGH_CONFIDENCE_RULE_IDS: frozenset[str] = frozenset(
     {
         "CORE-TAINT-001",
@@ -312,6 +333,28 @@ def audit_directory(
     target = Path(path)
     if not target.exists():
         raise FileNotFoundError(f"Audit target does not exist: {target}")
+
+    norm_mode = mode.strip().lower()
+    if is_sciaudit_self_target(target):
+        return AuditReport(
+            tool="sciaudit",
+            version=VERSION,
+            target=str(target),
+            active_profiles=["self_guard"],
+            files_scanned=[],
+            files_skipped=[],
+            ignored_dirs=[],
+            alerts=[],
+            module_runtimes_ms={},
+            total_runtime_ms=(time.perf_counter() - t_start) * 1000.0,
+            parse_errors=[],
+            profile_detection=None,
+            observed_facts={
+                "audit_mode": norm_mode,
+                "self_scan_guard": True,
+                "easter_egg": "uncle_sam",
+            },
+        )
 
     contract_dict = load_contract(contract) if contract is not None else None
 

@@ -1,10 +1,23 @@
 # SciAudit (`v1.0.0-beta`)
 
+**English** | [简体中文](README_CN.md)
+
 **Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
 
 > **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
 
-SciAudit inspects Python, R, R Markdown, Jupyter notebooks, and multi-sheet Excel/CSV Source Data workbooks to detect verifiable mechanical defects — pre-split scaling/SMOTE leakage, test-set early stopping or hyperparameter selection, missing patient/spatial/scaffold grouping keys, rank-vs-index substitutions, and impossible statistical or confidence-interval bounds — before peer review begins.
+SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and multi-sheet Excel/CSV Source Data workbooks to detect verifiable mechanical defects — pre-split scaling/SMOTE leakage, test-set early stopping or hyperparameter selection, missing patient/spatial/scaffold grouping keys, rank-vs-index substitutions, and impossible statistical or confidence-interval bounds — before peer review begins.
+
+### What SciAudit IS for:
+- Scanning scientific paper code repositories (`Python`, `R`, `MATLAB`, `Stata`, `Jupyter`, `R Markdown`)
+- Verifying supplementary `.xlsx` / `.csv` Source Data workbooks — even when a paper's code is closed
+- Catching train-test leakage, broken statistical formulas, and impossible physical bounds in ~3 seconds before submission
+- Saving peer reviewers and editors from reading 3,000-line analysis scripts by eyeball at 2 a.m.
+
+### What SciAudit is NOT for:
+- Detecting "AI-generated text" percentages (wrong aisle — zero Turnitin energy here)
+- Writing your manuscript for you (it strictly critiques code; it refuses to hallucinate prose)
+- Casting a spell on Reviewer #2, predicting lottery numbers, or auditing `SciAudit`'s own source tree
 
 ---
 
@@ -21,25 +34,113 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, and multi-sheet Exce
 
 ---
 
-## Quick Start
+## Quick Start (30-Second Guide)
 
-Requires **Python 3.10+** and **NumPy >= 1.24** only.
+Requires **Python 3.10+** and **NumPy >= 1.24** only. No GPU, no API keys, and no internet connection at scan time.
+
+### 1. Install
+```bash
+git clone https://github.com/adahime/SciAudit.git
+cd SciAudit
+pip install -e .
+```
+*(After install, you can invoke either `sciaudit ...` or `python -m sciaudit ...` — the examples below use `python -m sciaudit` so they run identically on Windows, macOS, and Linux regardless of PATH settings.)*
+
+### 2. Scan a paper repository, a single script, or a Source Data spreadsheet
+Point SciAudit at **the manuscript's code folder (e.g. `../paper-repo`), an individual `.py`/`.R`/`.Rmd`/`.ipynb` script, or a publisher-hosted `.xlsx`/`.csv`/`.tsv` Source Data file**:
 
 ```bash
-# 1. Install locally in editable mode
-pip install -e .
+# Recommended first check: Editorial Fast-Gate mode (high-certainty P0 alerts only)
+python -m sciaudit scan ../paper-repo --mode fast-gate
 
-# 2. Editorial Fast-Gate mode (DETERMINISTIC P0 alerts only; ~94.8% auto-clear rate)
-python -m sciaudit scan path/to/repository --profiles auto --mode fast-gate
+# Deeper author/reviewer check: full recall + save structured JSON report
+python -m sciaudit scan ../paper-repo --mode standard --out report.json
 
-# 3. Standard full-recall forensic scan (JSON report output)
-python -m sciaudit scan path/to/repository --profiles auto --mode standard --out report.json
+# Closed-code paper? Pass a supplementary Excel or CSV workbook directly!
+python -m sciaudit scan ../Source_Data_Fig2.xlsx
+```
 
-# 4. Attach custom declarative YAML rules (built-in *_builtin.yaml packs auto-load)
-python -m sciaudit scan path/to/repository --rules sciaudit/rules/example_extensible_rules.yaml
+> **Tip:** Point the target path at the **research manuscript's** repository, script, or data table (such as `../paper-repo`) rather than the `SciAudit` tool directory itself.
 
-# 5. Run the complete unit test suite (140 tests)
+### 3. Don't have a paper repo handy? Try these two commands right now
+```bash
+# Option A: Run all 140 built-in unit tests to verify your local setup
 python -m unittest discover -s tests
+
+# Option B: Clone an open flagship benchmark (Science 2020, CNS-01) into a sibling folder and audit it
+git clone --depth 1 https://github.com/emergent-epidemics/covid19_npi_china.git ../cns01_demo
+python -m sciaudit scan ../cns01_demo --mode fast-gate
+python advisory-2026-11-28/reproduce_3_exemplars.py --case CNS-01 --repo ../cns01_demo
+```
+
+---
+
+## Choosing a Scan Mode
+
+| Mode | Best for | What it does in plain language |
+|---|---|---|
+| `--mode fast-gate` *(alias `strict-ci`)* | Editorial triage, submission screening, CI gates | Reports only deterministic P0 alerts so you aren't flooded with noise (~94.8% of unseen Q1 repositories auto-clear untouched). |
+| `--mode standard` *(default)* | Authors self-checking before submission, peer reviewers | Enables full recall across all active rules so you can verify every candidate side-by-side with your Methods section. |
+| `--mode full` | Deep archival & forensic audits | Same as `standard`, plus it retains alerts inside uncalled helper functions, unused classes, and nested vendored sub-repositories without reachability pruning. |
+
+---
+
+## Seven Discipline Modules (`--profiles`)
+
+By default, `--profiles auto` fingerprints repository imports, characteristic file extensions (such as `.h5ad`, `.cif`, `.nc`, `.fits`, `.dcm`), and table headers in ~0.05 seconds to activate the matching discipline module(s) automatically — falling back to universal core ML checks (`general_ml`) when no specialized domain applies.
+
+Want to inspect what SciAudit detected before scanning?
+```bash
+python -m sciaudit profile ../paper-repo
+```
+
+Want to lock a specific discipline — or stack multiple modules for an interdisciplinary study (e.g., multi-omics + clinical outcomes)? Pass them separated by commas:
+```bash
+# Run a single discipline module
+python -m sciaudit scan ../paper-repo --profiles clinical
+
+# Combine multiple modules for cross-disciplinary papers
+python -m sciaudit scan ../paper-repo --profiles omics_bio,clinical
+
+# Or pass your own custom YAML profile file
+python -m sciaudit scan ../paper-repo --profiles ./my_custom_profile.yaml
+```
+
+### What each of the 7 modules watches out for
+
+> **Universal coverage note:** Every module directly audits `.xlsx`, `.csv`, and `.tsv` tables. Modules listing **Python** natively parse both `.py` and `.ipynb` (Jupyter notebooks); modules listing **R** natively parse both `.R` and `.Rmd`. *(When scanning a standalone table or `.jsonl` folder without code files, pass `--profiles <module>` explicitly if you want domain-specific physical bounds or dataset checks beyond `general_ml`.)*
+
+| Module ID | Built for | What it catches (in plain English) | Directly audited code & special files | Copy-paste example |
+|---|---|---|---|---|
+| `clinical` | Clinical AI, survival analysis, medical risk scores & biostatistics | Clinical risk scores (`SOFA`, `MELD`, `CHA2DS2-VASc`, etc.) binarized before AUC/calibration; flat or out-of-bounds Decision Curve Analysis (DCA); hard `0/1` class labels fed into Brier/calibration; immortal-time bias in KM/Cox survival models; sign-stripping `abs(coef)` bugs, category encoding flips, and missing `patient_id` split isolation. | Python, R | `python -m sciaudit scan ../repo --profiles clinical` |
+| `materials_chem` | Materials science, cheminformatics, QSAR/ADMET, catalysis & crystals | Random splits leaking the same molecule, Murcko scaffold, polymorph, or formula (`SMILES`, `InChI`, `mp_id`) across train and test; pre-split global scaling or descriptor selection; test-set tuning/early stopping; and impossible physical values (negative band gap, density, cell volume, or >100% efficiency) while allowing valid negative quantities like formation energy and `logP`. | Python | `python -m sciaudit scan ../repo --profiles materials_chem` |
+| `omics_bio` | Single-cell RNA-seq, bulk multi-omics, GWAS/EWAS, proteomics & bio-sequences | Cells or samples from the same donor/patient (`donor_id`, TCGA ID) split across train and test; pre-split batch correction (supervised `ComBat` with outcome covariates, `Harmony`, `Seurat` integration); full-cohort DEG/volcano feature pre-screening; and homologous or duplicate biological sequences across train/test splits. | Python, R, plus paired `.fasta`/`.fa`/`.faa`/`.fna` sequence files | `python -m sciaudit scan ../repo --profiles omics_bio` |
+| `geo_env_ts` | Climate, remote sensing, hydrology, ecology & time-series forecasting | Random splits ignoring spatial stations, watersheds, or tiles (`station_id`, `basin_id`); temporal look-ahead leakage (pre-split `VMD`/`EMD`/`STL` decomposition, shuffled rolling windows); test-set early stopping/tuning; and hydrological or physical bound violations (`NSE > 1`, `KGE > 1`, `NDVI` outside `[-1, 1]`, negative rainfall/runoff). | Python, R, MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles geo_env_ts` |
+| `neuro_psych_econ` | EEG/MEG/fMRI neuroimaging, psychology & econometrics / causal inference | Repeated trials, runs, or panel periods from the same participant or entity (`subject_id`, `firm_id`) leaking across splits; EEG/fMRI preprocessing leakage; psychology statistical arithmetic consistency (`GRIM`, `GRIMMER`, and `statcheck` p-value recalculation); and econometric panel/causal-inference leakage patterns. | Python, R, Stata (`.do`), MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
+| `ai_cv_nlp` | Deep learning, computer vision, NLP/LLMs, GNNs & speech/audio ML | Pre-split `SMOTE`/oversampling, full-corpus tokenizer or `TF-IDF` vocabulary fitting, and offline image/audio augmentation before splitting; test-set checkpoint selection or `val = test` aliasing; duplicate text/image/audio clones across splits; and out-of-range metrics (`BLEU`, `ROUGE`, `mIoU`, `Top-K`). | Python, plus `.jsonl`/`.ndjson` dataset files | `python -m sciaudit scan ../repo --profiles ai_cv_nlp` |
+| `physics_compmath` | Physics, astrophysics, quantum ML (QML), molecular dynamics & PDE/PINNs | Frames from the same MD trajectory or astronomical source (`traj_id`, `gaia_id`) split across train and test; PINN and neural-operator PDE leakage; quantum/MCMC violations (fidelity > 1, negative entanglement entropy, `CHSH` exceeding Tsirelson's bound `2*sqrt(2)`); and broken physical laws (negative Kelvin temperature, transmittance/albedo out of bounds, `|v/c| > 1`). | Python | `python -m sciaudit scan ../repo --profiles physics_compmath` |
+
+---
+
+## Handy Extra Flags
+
+```bash
+# Print full machine-readable JSON directly to stdout (ideal for scripts & batch pipelines)
+python -m sciaudit scan ../paper-repo --mode fast-gate --json
+
+# Use as a CI gate (exits with code 2 whenever any CRITICAL alert is raised)
+python -m sciaudit scan ../paper-repo --mode fast-gate --fail-on CRITICAL
+
+# Attach custom declarative YAML rules (built-in *_builtin.yaml packs remain active)
+python -m sciaudit scan ../paper-repo --rules sciaudit/rules/example_extensible_rules.yaml
+
+# Verify code against a lightweight Methods Contract JSON
+# Example contract.json: {"split_level": "patient", "group_column": "patient_id", "scaling_scope": "train_only"}
+python -m sciaudit scan ../paper-repo --contract contract.json
+
+# Include tests/ directories (skipped by default) or scan top-level files only
+python -m sciaudit scan ../paper-repo --include-tests
+python -m sciaudit scan ../paper-repo --no-recursive
 ```
 
 ---
@@ -64,7 +165,7 @@ python -m unittest discover -s tests
 
 | Benchmark Suite | Result |
 |---|---|
-| Unit Test Suite (`tests/`) | **140 / 140 PASS** (`0` failures; includes variable-agnostic R binding & negative controls) |
+| Unit Test Suite (`tests/`) | **140 / 140 PASS** (`0` failures; includes variable-agnostic R binding, negative controls & self-scan guard) |
 | Synthetic 6-Discipline Regression (`benchmarks/run_*_benchmark.py`) | **2,400 / 2,400 (`F1 = 1.0000`, 0 FP, 0 FN)** |
 | Archived 7-Discipline + CNS Real-World Recall Floor (`standard`) | **209 / 209 + 34 / 34 = 243 / 243 (100.0% recall, 0 crashes)** |
 | Live 1,200-Repo Q1 Ablation (`standard` mode, pre-short-circuit) | **0 crashes**, **`52 / 52` (100.0% wild recall)**, **`86.7%`** auto-clear, FP alerts **`-61.0%`**, **`2.67s`** median latency |
