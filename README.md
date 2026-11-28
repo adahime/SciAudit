@@ -15,8 +15,8 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and m
 - Saving peer reviewers and editors from reading 3,000-line analysis scripts by eyeball at 2 a.m.
 
 ### What SciAudit is NOT for:
-- Detecting "AI-generated text" percentages (wrong aisle — zero Turnitin energy here)
-- Writing your manuscript for you (it strictly critiques code; it refuses to hallucinate prose)
+- Detecting "AI-generated text" percentages
+- Writing your manuscript for you
 - Casting a spell on Reviewer #2, predicting lottery numbers, or auditing `SciAudit`'s own source tree
 
 ---
