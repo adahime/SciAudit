@@ -34,9 +34,15 @@ rule_builtin_stata_test_insample_leak:
   when_file_regex: "\\b(?:train|test|holdout|crossfold|cvauroc)\\b"
   unless_line_regex: "\\bif\\s+.*train"
 
+# Deterministic R statistical anti-pattern checks (CORE-STAT-004, OMICS-004, CORE-STAT-005).
+# These general mathematical and intra-file binding patterns were generalized and added to the
+# Fast-Gate regression suite after line-level manual verification of open benchmark cases
+# (CNS-01..03) originally surfaced in full audit. None depend on case-specific variable names.
+
 rule_builtin_r_order_in_cor:
   id: CORE-STAT-004
-  kind: lang_pattern
+  kind: lang_binding
+  binding_kind: assign_to_call
   domain: core
   severity: CRITICAL
   priority: P0
@@ -46,23 +52,24 @@ rule_builtin_r_order_in_cor:
   message: "R `order()` returns permutation indices rather than data ranks/values; correlating ordered indices (`{match}`) at {location} produces invalid correlation estimates."
   languages:
     - r
-  match_regex: "\\bcor(?:\\.test)?\\s*\\([^)]*(?:\\border\\s*\\(|\\bord\\.[A-Za-z0-9_.]+\\s*,\\s*ord\\.[A-Za-z0-9_.]+)"
-  when_file_regex: "\\border\\s*\\("
+  assign_rhs_regex: "\\border\\s*\\("
+  sink_call_regex: "\\bcor(?:\\.test)?\\s*\\("
 
 rule_builtin_r_seed_fishing_loop:
   id: OMICS-004
-  kind: lang_pattern
+  kind: lang_binding
+  binding_kind: loop_var_to_call
   domain: core
   severity: CRITICAL
   priority: P0
   certainty: DETERMINISTIC
   confidence: 0.96
   title: "Random seed search loop (split/seed fishing) in R validation workflow"
-  message: "Random-seed sweep loop (`{match}`) combined with `set.seed()` in the same script at {location} indicates post-hoc seed selection across validation splits."
+  message: "Loop-bound random-seed sweep (`{match}`) at {location} indicates post-hoc seed selection across validation splits."
   languages:
     - r
-  match_regex: "\\bfor\\s*\\(\\s*[A-Za-z0-9_.]+\\s+in\\s+runif\\s*\\("
-  when_file_regex: "\\bset\\.seed\\s*\\("
+  sink_call_regex: "\\bset\\.seed\\s*\\("
+  min_range: 50
 
 rule_builtin_r_exp_log_se:
   id: CORE-STAT-005
@@ -76,7 +83,7 @@ rule_builtin_r_exp_log_se:
   message: "Directly exponentiating a log-space standard error or RMSE (`{match}`) at {location} violates error-propagation rules (evaluating to >=1 even at zero error/uncertainty)."
   languages:
     - r
-  match_regex: "\\b(?:se|rmse)\\s*(?:<-|=)\\s*exp\\s*\\(\\s*(?:[A-Za-z0-9_.$]*\\bse\\b|sqrt\\s*\\(\\s*mean\\s*\\()"
+  match_regex: "\\bexp\\s*\\(\\s*(?:[A-Za-z0-9_.$]*\\$se\\b|se(?:\\.[A-Za-z0-9_]+|_[A-Za-z0-9_]+)?\\b|rmse(?:\\.[A-Za-z0-9_]+|_[A-Za-z0-9_]+)?\\b|sqrt\\s*\\(\\s*mean\\s*\\()"
 
 rule_builtin_r_sd_const_shift:
   id: CORE-STAT-005
@@ -86,11 +93,11 @@ rule_builtin_r_sd_const_shift:
   priority: P0
   certainty: DETERMINISTIC
   confidence: 0.96
-  title: "Constant/equilibrium term subtracted directly from a standard deviation (violates SD(X-c)=SD(X))"
-  message: "Subtracting a location/equilibrium offset directly from an `*_sd` variable (`{match}`) at {location} violates shift-invariance of standard deviations."
+  title: "Location/constant offset subtracted directly from a standard deviation (violates SD(X-c)=SD(X))"
+  message: "Subtracting a location/constant offset directly from a standard-deviation variable (`{match}`) at {location} violates shift-invariance of standard deviations."
   languages:
     - r
-  match_regex: "\\b([A-Za-z0-9_.]+_sd)\\s*(?:<-|=)\\s*\\1\\s*-\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*\\("
+  match_regex: "\\b([A-Za-z0-9_.]+_sd|sd_[A-Za-z0-9_.]+)\\s*(?:<-|=)\\s*\\1\\s*-\\s*(?!(?:[A-Za-z0-9_.]*_sd|sd_[A-Za-z0-9_.]+)\\b)(?:[0-9]+(?:\\.[0-9]+)?|[A-Za-z_][A-Za-z0-9_.$]*(?:\\s*\\()?)"
 
 rule_builtin_r_supervised_combat:
   id: OMICS-002

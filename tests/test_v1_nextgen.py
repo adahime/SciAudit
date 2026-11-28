@@ -463,6 +463,52 @@ class TestV1NextGenArchitecture(unittest.TestCase):
             rep_clean = sciaudit.audit_directory(clean_dir, profiles="auto", mode="fast-gate")
             self.assertEqual(rep_clean.alerts, [])
 
+    def test_r_lang_binding_variable_agnostic_and_safe_negatives(self) -> None:
+        """Verify `lang_binding` R dataflow tracks arbitrary variable names without overfitting prefixes."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. Completely arbitrary variable names (no `ord.` prefix, `sample()` loop, arbitrary LHS)
+            pos_dir = root / "pos"
+            pos_dir.mkdir()
+            (pos_dir / "arbitrary_names.R").write_text(
+                "foo_perm <- order(cases_vec, decreasing = TRUE)\n"
+                "bar_perm <- order(mob_vec, decreasing = TRUE)\n"
+                "rho <- cor.test(foo_perm, bar_perm, method = 'spearman')\n"
+                "for (k in sample(1:9999, 250)) {\n"
+                "  set.seed(k)\n"
+                "  fit <- train_rf()\n"
+                "}\n"
+                "out_err <- exp(model_pred$se) - 0.1\n"
+                "sd_flux <- sd_flux - 0.25\n",
+                encoding="utf-8",
+            )
+            rep_pos = sciaudit.audit_directory(pos_dir, profiles="auto", mode="fast-gate")
+            rids = {a.rule_id for a in rep_pos.alerts}
+            self.assertIn("CORE-STAT-004", rids)
+            self.assertIn("OMICS-004", rids)
+            self.assertIn("CORE-STAT-005", rids)
+            self.assertGreaterEqual(len(rep_pos.alerts), 4)
+
+            # 2. Safe negative controls: sorting values via x[order(x)], x[idx], benign 5-repeat CV, exp(log_beta)
+            neg_dir = root / "neg"
+            neg_dir.mkdir()
+            (neg_dir / "legit_r.R").write_text(
+                "idx <- order(x)\n"
+                "x_sorted <- x[order(x)]\n"
+                "y_sorted <- y[order(x)]\n"
+                "c1 <- cor(x[idx], y[idx])\n"
+                "c2 <- cor.test(x_sorted, y_sorted, method = 'spearman')\n"
+                "for (rep in 1:5) {\n"
+                "  set.seed(rep)\n"
+                "  cv_fit <- run_cv()\n"
+                "}\n"
+                "est <- exp(log_beta)\n"
+                "sd_flux <- sd_flux - sd_baseline\n",
+                encoding="utf-8",
+            )
+            rep_neg = sciaudit.audit_directory(neg_dir, profiles="auto", mode="fast-gate")
+            self.assertEqual(rep_neg.alerts, [], f"Unexpected FP on legit R code: {rep_neg.alerts}")
+
     def test_archive_wrapper_unwrapping_and_multilang_leakage_rules(self) -> None:
         """Verify single-folder zip wrapper unwrapping and R/MATLAB/Python joint-scaling rules."""
         with tempfile.TemporaryDirectory() as td:

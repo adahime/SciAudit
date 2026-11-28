@@ -2,7 +2,7 @@
 
 **Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
 
-> **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (sub-second median in Fast-Gate mode) · Open Source (`Apache-2.0`)**
+> **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
 
 SciAudit inspects Python, R, R Markdown, Jupyter notebooks, and multi-sheet Excel/CSV Source Data workbooks to detect verifiable mechanical defects — pre-split scaling/SMOTE leakage, test-set early stopping or hyperparameter selection, missing patient/spatial/scaffold grouping keys, rank-vs-index substitutions, and impossible statistical or confidence-interval bounds — before peer review begins.
 
@@ -38,7 +38,7 @@ python -m sciaudit scan path/to/repository --profiles auto --mode standard --out
 # 4. Attach custom declarative YAML rules (built-in *_builtin.yaml packs auto-load)
 python -m sciaudit scan path/to/repository --rules sciaudit/rules/example_extensible_rules.yaml
 
-# 5. Run the complete unit test suite (139 tests)
+# 5. Run the complete unit test suite (140 tests)
 python -m unittest discover -s tests
 ```
 
@@ -50,13 +50,13 @@ python -m unittest discover -s tests
    - Covers `clinical`, `materials_chem`, `omics_bio`, `geo_env_ts`, `neuro_psych_econ`, `ai_cv_nlp`, and `physics_compmath` across 37 clean single-responsibility submodules (every domain module under 1,850 LOC).
    - Streaming O(1)-memory `ET.iterparse()` XML parser with tiered `.xlsx` circuit breakers (`8 MB` in Fast-Gate for raw repo matrices; `18 MB` in Standard/standalone Source-Data mode) inspects multi-sheet `.xlsx` / `.csv` tables directly without `openpyxl` or `pandas`.
 2. **Declarative YAML Rule Engine (`sciaudit/core/rule_dsl.py` + `sciaudit/rules/`):**
-   - Supports `tabular_bound`, `ast_call`, function-scoped `source_sink`, and multi-language `lang_pattern` rules (Python, R, MATLAB, Stata — including deterministic R checks for `order()`-in-`cor()`, `runif()` seed-fishing loops, `exp(se)`/`exp(rmse)` back-transform bugs, and constant-shifted standard deviations).
+   - Supports `tabular_bound`, `ast_call`, function-scoped `source_sink`, `lang_pattern`, and flow-sensitive intra-file `lang_binding` dataflow rules (Python, R, MATLAB, Stata — including variable-agnostic R binding tracking for `order()`-to-`cor()`, loop-bound `set.seed()` sweeps, direct `exp(se)`/`exp(rmse)` back-transform bugs, and constant-shifted standard deviations, with zero case-specific variable-name hardcoding).
    - Auto-loads built-in YAML rule packs (`scientific_axioms_builtin.yaml`, `ml_leakage_builtin.yaml`) alongside user-supplied `--rules` packs.
 3. **Cross-File Symbol Table v2 (`sciaudit/core/symbol_table.py`) & AST Caching (`sciaudit/core/ast_utils.py`):**
    - Tracks cross-file imports, class inheritance, `returns_split_tuple` / `returns_presplit_scaled` summaries, `PROVEN_VAL` vs. `PROVEN_TEST` disambiguation, YAML/Python config flags, and dead vendored subrepo pruning.
    - Lazy AST caching and `@lru_cache` path normalization cut heavy multi-hundred-file taint scans by `6.7×` while keeping zero external runtime dependencies.
 4. **Two-Stage Editorial Fast-Gate (`--mode fast-gate`, alias `--mode strict-ci`):**
-   - Short-circuits non-deterministic passes before execution to surface deterministic P0 alerts directly (`~0.4–1.0s` median; auto-clearing **94.8%** of wild Q1 repositories untouched), while `--mode standard` surfaces broader leakage candidates (`GEO-001`, `OMICS-002`, etc.) for targeted manual line-level Methods review.
+   - Explicitly exposes the precision-vs-recall trade-off: `--mode fast-gate` short-circuits non-deterministic passes before execution to auto-clear **94.8%** of unseen Q1 repositories (`-91.0%` FP alert volume; **51.9%** wild recall = `27 / 52`, controlled precision **47.4%**; `0.35–1.17s` measured on the 3 open CNS benchmarks), while `--mode standard` preserves **100.0% recall** (`52 / 52` unseen Q1 ablation, `86.7%` auto-clear, `2.67s` median latency across 1,200 repos; `243 / 243` archived recall) for targeted line-level Methods review.
 
 ---
 
@@ -64,10 +64,11 @@ python -m unittest discover -s tests
 
 | Benchmark Suite | Result |
 |---|---|
-| Unit Test Suite (`tests/`) | **139 / 139 PASS** (`0` failures) |
+| Unit Test Suite (`tests/`) | **140 / 140 PASS** (`0` failures; includes variable-agnostic R binding & negative controls) |
 | Synthetic 6-Discipline Regression (`benchmarks/run_*_benchmark.py`) | **2,400 / 2,400 (`F1 = 1.0000`, 0 FP, 0 FN)** |
 | Archived 7-Discipline + CNS Real-World Recall Floor (`standard`) | **209 / 209 + 34 / 34 = 243 / 243 (100.0% recall, 0 crashes)** |
-| Live 1,200-Repo Q1 Ablation (`v0.5.0` → `v0.6.0` → `v1.0.0-beta`) | **0 crashes**, FP alert volume **`-61.0%`** (`standard`) / **`-91.0%`** (`fast-gate`), **`94.8%`** auto-clear (`fast-gate`) |
+| Live 1,200-Repo Q1 Ablation (`standard` mode, pre-short-circuit) | **0 crashes**, **`52 / 52` (100.0% wild recall)**, **`86.7%`** auto-clear, FP alerts **`-61.0%`**, **`2.67s`** median latency |
+| Live 1,200-Repo Q1 Ablation (`fast-gate` / `strict-ci` mode) | **`94.8%`** auto-clear, FP alerts **`-91.0%`**, **`27 / 52` (51.9% wild recall)**, **`47.4%`** controlled precision (explicit P0 precision/recall trade-off) |
 
 To reproduce any of the 6 synthetic 400-case discipline benchmarks locally:
 

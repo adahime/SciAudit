@@ -17,6 +17,9 @@ Supported declarative rule kinds:
                         for domain-specific stateful transformers & split boundaries.
   4. `lang_pattern`   — Multi-language R / MATLAB / Stata declarative regex rule with
                         line- and file-level sanitizer exclusions.
+  5. `lang_binding`   — Multi-language intra-file variable-binding & loop-binding
+                        dataflow rule (flow-sensitive assignment-to-sink and
+                        loop-variable-to-sink tracking with zero hardcoded names).
 
 Built-in rules live in `sciaudit/rules/*.yaml`; custom user rule files can be supplied
 via `audit_directory(..., custom_rules=[...])` or CLI `--rules my_rules.yaml`.
@@ -97,7 +100,7 @@ def load_rule_file(path: str | Path) -> list[DeclarativeRule]:
             continue
         rid = str(val.get("id") or key.removeprefix("rule_")).strip()
         kind = str(val.get("kind") or "").strip().lower()
-        if not rid or kind not in ("tabular_bound", "ast_call", "source_sink", "lang_pattern"):
+        if not rid or kind not in ("tabular_bound", "ast_call", "source_sink", "lang_pattern", "lang_binding"):
             continue
         sev_raw = str(val.get("severity") or "HIGH").upper()
         sev: Severity = sev_raw if sev_raw in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO") else "HIGH"  # type: ignore[assignment]
@@ -588,6 +591,323 @@ def _eval_lang_pattern_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument])
     return alerts
 
 
+_R_ASSIGN_RE = re.compile(
+    r"(?<![A-Za-z0-9_.$\[\]])([A-Za-z.][A-Za-z0-9_.]*)\s*(?:<-|<<-|=(?!=))\s*(.+)"
+)
+_R_FOR_START_RE = re.compile(r"\bfor\s*\(")
+_R_FOR_HEADER_RE = re.compile(r"^\s*([A-Za-z.][A-Za-z0-9_.]*)\s+in\s+(.+?)\s*$", re.S)
+
+
+def _strip_lang_comment(line: str, lang: str) -> str:
+    """Strip line comments while preserving string literals."""
+    comment_ch = "%" if lang == "matlab" else "#"
+    in_sq = False
+    in_dq = False
+    escaped = False
+    for idx, ch in enumerate(line):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if ch == "'" and not in_dq:
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+        elif ch == comment_ch and not in_sq and not in_dq:
+            return line[:idx]
+    return line
+
+
+def _extract_balanced_call_args(text: str, open_paren_idx: int) -> str:
+    """Extract argument substring inside balanced parentheses starting at `open_paren_idx`."""
+    depth = 0
+    in_sq = False
+    in_dq = False
+    escaped = False
+    for idx in range(open_paren_idx, len(text)):
+        ch = text[idx]
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if ch == "'" and not in_dq:
+            in_sq = not in_sq
+        elif ch == '"' and not in_sq:
+            in_dq = not in_dq
+        elif not in_sq and not in_dq:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return text[open_paren_idx + 1 : idx]
+    return text[open_paren_idx + 1 :]
+
+
+def _strip_bracket_subscripts(expr: str) -> str:
+    """Remove `[...]` index expressions so `x[idx]` is not mistaken for passing `idx` itself."""
+    out: list[str] = []
+    depth = 0
+    for ch in expr:
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            if depth > 0:
+                depth -= 1
+        elif depth == 0:
+            out.append(ch)
+    return "".join(out)
+
+
+def _is_large_or_stochastic_r_iterable(iter_expr: str, min_range: int = 50) -> bool:
+    """Return True if an R `for (... in <iter_expr>)` iterable represents a seed sweep."""
+    s = iter_expr.strip()
+    if re.search(r"\b(?:runif|sample|sample\.int|rnorm|rpois)\s*\(", s):
+        return True
+    # Range `a:b` where span >= min_range (avoids flagging benign 5- or 10-repeat CV loops)
+    m_range = re.fullmatch(r"\(?\s*(\d+)\s*:\s*(\d+)\s*\)?", s)
+    if m_range:
+        lo, hi = int(m_range.group(1)), int(m_range.group(2))
+        return abs(hi - lo) + 1 >= min_range
+    # `seq(from, to, ...)` or `seq_len(N)` with N >= min_range
+    m_seqlen = re.search(r"\bseq_len\s*\(\s*(\d+)\s*\)", s)
+    if m_seqlen and int(m_seqlen.group(1)) >= min_range:
+        return True
+    m_seq = re.search(r"\bseq\s*\(\s*(\d+)\s*,\s*(\d+)", s)
+    if m_seq and abs(int(m_seq.group(2)) - int(m_seq.group(1))) + 1 >= min_range:
+        return True
+    return False
+
+
+def _eval_lang_binding_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) -> list[Alert]:
+    """Evaluate intra-file variable-binding or loop-binding dataflow rules (zero hardcoded names)."""
+    spec = rule.spec
+    langs = {x.lower() for x in _as_list(spec.get("languages"))}
+    bkind = str(spec.get("binding_kind") or "assign_to_call").strip().lower()
+    if not langs:
+        return []
+
+    alerts: list[Alert] = []
+    if bkind == "assign_to_call":
+        rhs_pat = str(spec.get("assign_rhs_regex") or "").strip()
+        sink_pat = str(spec.get("sink_call_regex") or "").strip()
+        if not rhs_pat or not sink_pat:
+            return []
+        rhs_re = re.compile(rhs_pat, re.IGNORECASE)
+        sink_re = re.compile(sink_pat, re.IGNORECASE)
+
+        for doc in docs:
+            lang = doc.language.lower()
+            if lang not in langs:
+                continue
+            raw_lines = doc.source.splitlines()
+            clean_lines = [_strip_lang_comment(ln, lang) for ln in raw_lines]
+            joined = "\n".join(clean_lines)
+            if not sink_re.search(joined):
+                continue
+
+            # Compute line offsets so multi-line sink calls map back cleanly to source line numbers
+            line_offsets: list[int] = []
+            pos = 0
+            for cl in clean_lines:
+                line_offsets.append(pos)
+                pos += len(cl) + 1
+
+            # Flow-sensitive tracking: map bound variable name -> defining line number
+            bound_vars: dict[str, int] = {}
+            fired = False
+            for idx, code in enumerate(clean_lines):
+                lineno = idx + 1
+                stripped = code.strip()
+                if not stripped:
+                    continue
+
+                # Check sink calls on this line (inspecting balanced call args across continuation lines)
+                for m_sink in sink_re.finditer(code):
+                    abs_open = line_offsets[idx] + m_sink.end() - 1
+                    if abs_open < len(joined) and joined[abs_open] == "(":
+                        arg_text = _extract_balanced_call_args(joined, abs_open)
+                    else:
+                        arg_text = code[m_sink.end() :]
+                    # Strip `[...]` subscripts so `cor(x[ord_idx], y[ord_idx])` is NOT flagged!
+                    arg_no_sub = _strip_bracket_subscripts(arg_text)
+
+                    matched_reason: str | None = None
+                    # 1. Direct inline source call passed as argument (e.g. `cor(order(x), order(y))`)
+                    if rhs_re.search(arg_no_sub):
+                        matched_reason = f"{m_sink.group(0)}{arg_text.strip()[:70]})"
+                    # 2. Any currently-bound variable passed as a direct argument (regardless of name)
+                    elif bound_vars:
+                        hit_vars = [
+                            v
+                            for v in bound_vars
+                            if re.search(rf"(?<![A-Za-z0-9_.$]){re.escape(v)}(?![A-Za-z0-9_.])", arg_no_sub)
+                        ]
+                        if hit_vars:
+                            v0 = hit_vars[0]
+                            matched_reason = (
+                                f"{m_sink.group(0)}{arg_text.strip()[:60]}) "
+                                f"[bound `{v0}` at L{bound_vars[v0]}]"
+                            )
+
+                    if matched_reason:
+                        alerts.append(
+                            Alert(
+                                rule_id=rule.rule_id,
+                                domain=rule.domain,
+                                module="rule_dsl",
+                                severity=rule.severity,
+                                priority=rule.priority,
+                                title=rule.title or f"Dataflow binding rule `{rule.rule_id}`",
+                                message=(
+                                    rule.message.format(
+                                        match=matched_reason,
+                                        location=doc.format_location(lineno),
+                                    )
+                                    if rule.message
+                                    else f"Bound value passed to sink (`{matched_reason}`) at {doc.format_location(lineno)}."
+                                ),
+                                file=doc.path,
+                                location=doc.format_location(lineno),
+                                evidence={
+                                    "dsl_rule": rule.rule_id,
+                                    "binding_kind": bkind,
+                                    "certainty": rule.certainty,
+                                    "confidence": rule.confidence,
+                                    "match": matched_reason,
+                                },
+                            )
+                        )
+                        fired = True
+                        break
+                if fired:
+                    break
+
+                # Update flow-sensitive variable bindings after inspecting sinks on this line
+                m_asg = _R_ASSIGN_RE.match(stripped)
+                if m_asg:
+                    lhs = m_asg.group(1)
+                    rhs = m_asg.group(2).strip()
+                    # Direct binding (e.g. `a <- order(x)`), NOT subscripted extraction `a <- x[order(x)]`
+                    rhs_no_sub = _strip_bracket_subscripts(rhs)
+                    if rhs_re.match(rhs_no_sub.lstrip("(").strip()):
+                        bound_vars[lhs] = lineno
+                    else:
+                        bound_vars.pop(lhs, None)
+
+    elif bkind == "loop_var_to_call":
+        sink_pat = str(spec.get("sink_call_regex") or r"\bset\.seed\s*\(").strip()
+        min_range = int(spec.get("min_range", 50))
+        sink_re = re.compile(sink_pat, re.IGNORECASE)
+
+        for doc in docs:
+            lang = doc.language.lower()
+            if lang not in langs:
+                continue
+            clean_lines = [_strip_lang_comment(ln, lang) for ln in doc.source.splitlines()]
+            joined = "\n".join(clean_lines)
+            if not sink_re.search(joined):
+                continue
+
+            fired = False
+            for idx, code in enumerate(clean_lines):
+                m_for = _R_FOR_START_RE.search(code)
+                if not m_for:
+                    continue
+                open_paren = m_for.end() - 1
+                hdr_inner = _extract_balanced_call_args(code, open_paren)
+                close_paren = open_paren + 1 + len(hdr_inner)
+                m_hdr = _R_FOR_HEADER_RE.match(hdr_inner)
+                if not m_hdr:
+                    continue
+                loop_var = m_hdr.group(1)
+                iter_expr = m_hdr.group(2)
+                if not _is_large_or_stochastic_r_iterable(iter_expr, min_range=min_range):
+                    continue
+
+                # Collect balanced loop body lines starting right after the balanced `for (...)` header
+                after_hdr = code[close_paren + 1 :] if close_paren + 1 <= len(code) else ""
+                body_lines: list[tuple[int, str]] = []
+                brace_depth = after_hdr.count("{") - after_hdr.count("}")
+                has_brace = "{" in after_hdr
+                body_lines.append((idx + 1, after_hdr))
+                if has_brace:
+                    j = idx + 1
+                    while j < len(clean_lines) and brace_depth > 0:
+                        ln_j = clean_lines[j]
+                        body_lines.append((j + 1, ln_j))
+                        brace_depth += ln_j.count("{") - ln_j.count("}")
+                        j += 1
+                else:
+                    # Single-statement loop (possibly opening `{` on next non-empty line)
+                    j = idx + 1
+                    while j < len(clean_lines) and not clean_lines[j].strip():
+                        j += 1
+                    if j < len(clean_lines):
+                        if "{" in clean_lines[j]:
+                            brace_depth = clean_lines[j].count("{") - clean_lines[j].count("}")
+                            body_lines.append((j + 1, clean_lines[j]))
+                            j += 1
+                            while j < len(clean_lines) and brace_depth > 0:
+                                ln_j = clean_lines[j]
+                                body_lines.append((j + 1, ln_j))
+                                brace_depth += ln_j.count("{") - ln_j.count("}")
+                                j += 1
+                        else:
+                            body_lines.append((j + 1, clean_lines[j]))
+
+                var_re = re.compile(rf"(?<![A-Za-z0-9_.$]){re.escape(loop_var)}(?![A-Za-z0-9_.])")
+                for b_lineno, b_code in body_lines:
+                    for m_sink in sink_re.finditer(b_code):
+                        open_idx = m_sink.end() - 1
+                        arg_txt = (
+                            _extract_balanced_call_args(b_code, open_idx)
+                            if open_idx < len(b_code) and b_code[open_idx] == "("
+                            else b_code[m_sink.end() :]
+                        )
+                        if var_re.search(arg_txt):
+                            snippet = f"for ({loop_var} in {iter_expr.strip()[:45]}) -> {m_sink.group(0)}{arg_txt.strip()[:30]})"
+                            alerts.append(
+                                Alert(
+                                    rule_id=rule.rule_id,
+                                    domain=rule.domain,
+                                    module="rule_dsl",
+                                    severity=rule.severity,
+                                    priority=rule.priority,
+                                    title=rule.title or f"Loop-binding rule `{rule.rule_id}`",
+                                    message=(
+                                        rule.message.format(
+                                            match=snippet,
+                                            location=doc.format_location(idx + 1),
+                                        )
+                                        if rule.message
+                                        else f"Loop-bound variable passed to sink (`{snippet}`) at {doc.format_location(idx + 1)}."
+                                    ),
+                                    file=doc.path,
+                                    location=doc.format_location(idx + 1),
+                                    evidence={
+                                        "dsl_rule": rule.rule_id,
+                                        "binding_kind": bkind,
+                                        "certainty": rule.certainty,
+                                        "confidence": rule.confidence,
+                                        "match": snippet,
+                                        "sink_line": b_lineno,
+                                    },
+                                )
+                            )
+                            fired = True
+                            break
+                    if fired:
+                        break
+                if fired:
+                    break
+    return alerts
+
+
 def evaluate_declarative_rules(
     rules: Sequence[DeclarativeRule],
     *,
@@ -610,4 +930,6 @@ def evaluate_declarative_rules(
             alerts.extend(_eval_source_sink_rule(rule, code_docs))
         elif rule.kind == "lang_pattern":
             alerts.extend(_eval_lang_pattern_rule(rule, code_docs))
+        elif rule.kind == "lang_binding":
+            alerts.extend(_eval_lang_binding_rule(rule, code_docs))
     return alerts
