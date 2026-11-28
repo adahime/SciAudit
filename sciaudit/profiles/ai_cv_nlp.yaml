@@ -1,0 +1,257 @@
+# SciAudit Declarative Domain Axiom Card: Pure CS AI, Computer Vision, NLP, GNN & Speech ML
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: ai_cv_nlp
+display_name: "AI, Computer Vision, NLP, GNN & Speech ML"
+description: "Forensic integrity axioms for pure CS deep learning, computer vision, NLP/LLM, graph neural networks, and speech/audio ML benchmarks (Python AST + CSV/TSV/XLSX/JSONL)."
+domain_plugin: ai_cv_nlp
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Strong, unambiguous CV / NLP / LLM / Speech libraries (NEVER generic torch or sklearn!)
+# Ambiguous/shared libraries below are conditionally gated via conditional_imports.
+detect_imports:
+  - torchvision
+  - timm
+  - albumentations
+  - detectron2
+  - mmdet
+  - mmseg
+  - mmcv
+  - mmengine
+  - mmpretrain
+  - mmpose
+  - mmocr
+  - mmdet3d
+  - ultralytics
+  - kornia
+  - open_clip
+  - clip
+  - diffusers
+  - segment_anything
+  - supervision
+  - imgaug
+  - transformers
+  - peft
+  - trl
+  - vllm
+  - spacy
+  - nltk
+  - sentence_transformers
+  - fairseq
+  - tokenizers
+  - gensim
+  - allennlp
+  - flair
+  - stanza
+  - sacrebleu
+  - rouge_score
+  - bert_score
+  - megatron
+  - bitsandbytes
+  - xformers
+  - flash_attn
+  - torchaudio
+  - espnet
+  - speechbrain
+  - whisper
+  - jiwer
+  - pyannote
+  - datasets
+  - accelerate
+  - deepspeed
+  - evaluate
+  - pytorch_lightning
+  - lightning
+  - torch_geometric
+  - dgl
+  - cv2
+  - PIL
+  - librosa
+  - soundfile
+  - faiss
+  - optuna
+  - wandb
+
+# Shared/ambiguous libraries activate ai_cv_nlp ONLY when paired with pure CS AI/CV/NLP/GNN/Speech tokens
+# (Never list a package's own name inside its required keyword list!)
+conditional_imports:
+  datasets: [load_dataset, datasetdict, concatenate_datasets, huggingface, transformers, autotokenizer, automodel, automodelforsequenceclassification, automodelforcausallm, tokenizers, peft, trl, vllm, squad, glue, super_glue, wikitext, mmlu, gsm8k, sst2, mnli, snli, imdb, cifar, cifar10, cifar100, imagenet, coco, librispeech, common_voice, bleu, sacrebleu, rouge, bertscore, roberta, deberta, llama, mistral, gpt2, vit, yolo, diffusers]
+  evaluate: [sacrebleu, rouge, rouge_score, bleu, bertscore, bert_score, jiwer, squad, glue, exact_match, perplexity, transformers, load_dataset, autotokenizer, automodel, tokenizers, peft, trl, mmlu, gsm8k, librispeech, imagenet, coco]
+  accelerate: [transformers, peft, trl, vllm, diffusers, torchvision, timm, autotokenizer, automodel, tokenizers, llama, mistral, gpt2, roberta, deberta, vit, clip, open_clip, imagenet, cifar, coco, wikitext, mmlu, gsm8k, squad, glue, librispeech]
+  deepspeed: [transformers, peft, trl, vllm, megatron, diffusers, torchvision, timm, autotokenizer, automodel, tokenizers, llama, mistral, gpt2, roberta, deberta, vit, clip, open_clip, imagenet, wikitext, mmlu, gsm8k, squad, glue, librispeech]
+  pytorch_lightning: [torchvision, timm, albumentations, detectron2, mmdet, mmseg, ultralytics, kornia, open_clip, diffusers, transformers, peft, trl, torchaudio, espnet, speechbrain, sentence_transformers, imagenet, cifar, cifar10, cifar100, coco, ade20k, cityscapes, squad, glue, wikitext, mmlu, gsm8k, librispeech, cora, citeseer, ogbn, ogbl, ogbg, planetoid, tudataset, autotokenizer, automodel, resnet, convnext, swin, vit, yolo, bleu, rouge, miou, bbox, caption, vqa]
+  lightning: [torchvision, timm, albumentations, detectron2, mmdet, mmseg, ultralytics, kornia, open_clip, diffusers, transformers, peft, trl, torchaudio, espnet, speechbrain, sentence_transformers, imagenet, cifar, cifar10, cifar100, coco, ade20k, cityscapes, squad, glue, wikitext, mmlu, gsm8k, librispeech, cora, citeseer, ogbn, ogbl, ogbg, planetoid, tudataset, autotokenizer, automodel, resnet, convnext, swin, vit, yolo, bleu, rouge, miou, bbox, caption, vqa]
+  torch_geometric: [cora, citeseer, ogbn, ogbl, planetoid, tudataset, node_classification, link_prediction, heterodata, neighborloader, node2vec, knowledge_graph, fb15k, wn18, arxiv, reddit, karateclub, amazon_computers, coauthor, flickr, citation_network, webkb, pyg_benchmark]
+  dgl: [cora, citeseer, ogbn, ogbl, planetoid, tudataset, node_classification, link_prediction, heterograph, dglgraph, node2vec, knowledge_graph, fb15k, wn18, arxiv, reddit, karateclub, coauthor, flickr, citation_network]
+  cv2: [torchvision, timm, albumentations, detectron2, mmdet, mmseg, ultralytics, kornia, open_clip, imagenet, cifar, cifar10, cifar100, coco, pascal_voc, ade20k, cityscapes, kitti, celeba, lfw, bdd100k, yolo, faster_rcnn, mask_rcnn, resnet, efficientnet, convnext, swin, vit, bbox, bboxes, miou, map50, map75, nms, object_detection, semantic_segmentation, instance_segmentation, super_resolution, optical_flow, pose_estimation, face_recognition]
+  PIL: [torchvision, timm, albumentations, detectron2, mmdet, mmseg, ultralytics, kornia, open_clip, diffusers, imagenet, cifar, cifar10, cifar100, coco, pascal_voc, ade20k, cityscapes, kitti, celeba, lfw, yolo, faster_rcnn, mask_rcnn, resnet, efficientnet, convnext, swin, vit, bbox, bboxes, miou, map50, map75, object_detection, semantic_segmentation, instance_segmentation, super_resolution, vqa, image_captioning]
+  librosa: [torchaudio, espnet, speechbrain, whisper, jiwer, librispeech, common_voice, voxceleb, audioset, esc50, urbansound, gtzan, melspectrogram, mfcc, wav2vec, wav2vec2, hubert, conformer, asr, tts, speaker_verification, speech_recognition, audio_classification, utterance, transcript]
+  soundfile: [torchaudio, espnet, speechbrain, whisper, jiwer, librispeech, common_voice, voxceleb, audioset, esc50, urbansound, gtzan, melspectrogram, mfcc, wav2vec, wav2vec2, hubert, conformer, asr, tts, speaker_verification, speech_recognition, audio_classification, utterance, transcript]
+  faiss: [sentence_transformers, transformers, open_clip, clip, bm25, dpr, colbert, msmarco, beir, mteb, rag, rerank, retriever, recall_at_k, ndcg, hnsw, text_embedding, image_retrieval, dense_retrieval]
+  optuna: [torchvision, timm, transformers, diffusers, torchaudio, detectron2, ultralytics, mmdet, spacy, sentence_transformers, imagenet, cifar, coco, squad, glue, wikitext, mmlu, librispeech, cora, citeseer, ogbn, bleu, rouge, miou, vit, yolo, roberta, llama]
+  wandb: [torchvision, timm, transformers, diffusers, torchaudio, detectron2, ultralytics, mmdet, spacy, sentence_transformers, imagenet, cifar, coco, squad, glue, wikitext, mmlu, librispeech, cora, citeseer, ogbn, bleu, rouge, miou, vit, yolo, roberta, llama]
+
+# Unambiguous AI/CV/NLP model weight & linguistic annotation extensions
+detect_extensions:
+  - .safetensors
+  - .gguf
+  - .conllu
+  - .conll
+
+# Characteristic pure-CS AI / CV / NLP / Speech tabular headers & code identifiers
+# Strictly excludes universal/cross-discipline terms (transcript, hypothesis, image_path, img_path,
+# image_id, img_id, text, filename, sentence, exact_match, perplexity, accuracy, precision, recall, f1)
+# so pure clinical/omics/materials/neuro repos with zero AI/CV/NLP imports NEVER cross-activate ai_cv_nlp.
+detect_columns:
+  - bboxes
+  - coco_id
+  - input_ids
+  - attention_mask
+  - token_ids
+  - bleu
+  - bleu4
+  - bleu_score
+  - sacrebleu
+  - rouge
+  - rouge1
+  - rouge2
+  - rougel
+  - rouge_l
+  - meteor
+  - bertscore
+  - bert_score
+  - miou
+  - map50
+  - map75
+  - psnr
+  - ssim
+  - word_error_rate
+  - char_error_rate
+  - top1_acc
+  - top5_acc
+  - pass_at_1
+  - ndcg_at_10
+
+# Shared/ambiguous columns receive reduced weight so clinical/materials/omics/general_ml tables never cross-activate ai_cv_nlp
+low_specificity_columns:
+  - label
+  - text
+  - sample_id
+  - filename
+  - file_name
+  - filepath
+  - file_path
+  - image_path
+  - img_path
+  - image_id
+  - img_id
+  - audio_path
+  - wav_path
+  - transcript
+  - hypothesis
+  - premise
+  - utterance
+  - split
+  - f1
+  - f1_score
+  - accuracy
+  - precision
+  - recall
+  - sentence
+  - question
+  - answer
+  - document
+  - prompt
+  - exact_match
+  - perplexity
+  - iou
+  - dice
+
+# Entity/media/document group keys that should stay isolated across train/val/test splits
+group_keys:
+  - image_path
+  - img_path
+  - image_id
+  - img_id
+  - audio_path
+  - wav_path
+  - speaker_id
+  - utterance_id
+  - video_id
+  - clip_id
+  - scene_id
+  - doc_id
+  - document_id
+  - article_id
+  - conversation_id
+  - dialogue_id
+  - question_id
+  - qid
+  - coco_id
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+  - checkpoints
+  - weights
+  - pretrained
+
+# Legitimately signed (positive or negative) AI/CV/NLP columns — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - logit
+  - logits
+  - log_prob
+  - logprob
+  - log_probs
+  - cos_sim
+  - cosine_similarity
+  - delta
+  - diff
+  - gain
+  - improvement
+  - drop
+  - zscore
+  - z_score
+  - reward
+  - advantage
+  - kl_div
+  - elbo
+  - fid_diff
+  - embedding
+  - emb
+  - hidden_state
+  - residual
+  - margin
+  - score_diff
+  - bleu_diff
+  - f1_diff
+  - acc_diff
+  - wer_diff
+
+# Surgical suppressions for hybrid repos (STAT-006 hard invariants remain ALWAYS-ON)
+suppress_rules:
+  - rule_id: CLIN-DEPLOY-004
+    context_keywords: [l1_loss, mae, loss, grad, gradient, attention, logit, embedding, cosine, residual, delta, diff, perturbation, eps, bbox, iou, psnr, ssim, bleu, rouge, wer, cer, norm, clip]
+    reason: "abs() in L1 loss, gradient clipping, attention/embedding diffs, and CV/NLP error metrics is mathematically valid."
+  - rule_id: DEPLOY-001
+    context_keywords: [l1_loss, mae, loss, grad, gradient, attention, logit, embedding, residual, delta, diff, bbox, iou, psnr, ssim, bleu, rouge, wer]
+    reason: "abs() in CV/NLP/DL loss and metric calculations is mathematically valid."
+  - rule_id: CLIN-SIGN-001
+    context_keywords: [l1_loss, mae, loss, grad, gradient, attention, logit, embedding, residual, delta, diff, bbox, iou, psnr, ssim, bleu, rouge, wer]
+    reason: "abs() in CV/NLP/DL loss and metric calculations is mathematically valid."

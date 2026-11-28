@@ -1,0 +1,481 @@
+# SciAudit Declarative Domain Axiom Card: Neuroscience, Neuroimaging, Psychology & Econometrics
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: neuro_psych_econ
+display_name: "Neuroscience, Neuroimaging, Psychology & Econometrics"
+description: "Forensic integrity axioms for EEG/MEG/fMRI neuroimaging ML, cognitive and experimental psychology statistical arithmetic (GRIM/GRIMMER/statcheck), and econometrics & causal inference pipelines (Python, R, Stata, MATLAB)."
+domain_plugin: neuro_psych_econ
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Unambiguous Python & R neuroscience, neuroimaging, psychometrics, and econometrics libraries
+# (Ambiguous libraries like nibabel, statsmodels, pingouin, lme4, brms, glmnet, torch, sandwich, lmtest, emmeans, metafor are conditionally gated below)
+detect_imports:
+  - mne
+  - nilearn
+  - braindecode
+  - pyriemann
+  - nipype
+  - dipy
+  - neurokit2
+  - antropy
+  - yasa
+  - specparam
+  - fooof
+  - pyeeg
+  - eeglabio
+  - autoreject
+  - moabb
+  - psychopy
+  - expyriment
+  - pybids
+  - bids
+  - fslpy
+  - surfplot
+  - brainspace
+  - enigmatoolbox
+  - nipy
+  - nltools
+  - brainsmash
+  - brainiak
+  - netneurotools
+  - neuromaps
+  - abagen
+  - pymer4
+  - ptitprince
+  - tdt
+  - caveclient
+  - pynwb
+  - spikeinterface
+  - caiman
+  - suite2p
+  - linearmodels
+  - pyfixest
+  - econml
+  - dowhy
+  - causalml
+  - doubleml
+  - semopy
+  - factor_analyzer
+  - pyddm
+  - hddm
+  - bambi
+  - rdrobust
+  - syntheticcontrol
+  - pysyncon
+  - differences
+  - fixest
+  - plm
+  - lfe
+  - did
+  - did2s
+  - didimputation
+  - Synth
+  - augsynth
+  - tidysynth
+  - gsynth
+  - MatchIt
+  - WeightIt
+  - rddensity
+  - ivreg
+  - AER
+  - clubSandwich
+  - estimatr
+  - modelsummary
+  - stargazer
+  - psych
+  - lavaan
+  - semTools
+  - bootnet
+  - metaumbrella
+  - mirt
+  - ltm
+  - psychTools
+  - afex
+  - ez
+  - effectsize
+  - BayesFactor
+  - ggstatsplot
+  - rstatix
+  - rstanarm
+  - neurobase
+  - oro.nifti
+  - fslr
+  - ANTsR
+  - eegUtils
+  - erpR
+  - statcheck
+  - fwildclusterboot
+  - nibabel
+  - statsmodels
+  - pingouin
+  - lme4
+  - lmerTest
+  - brms
+  - glmnet
+  - torch
+  - sandwich
+  - lmtest
+  - emmeans
+  - metafor
+
+# Ambiguous libraries activated ONLY when paired with unambiguous NPE context tokens
+# (Never include generic matplotlib/PyTorch/ML tokens like bold, tr_idx, epoch, epochs, hcp, causal, panel, conn)
+conditional_imports:
+  nibabel: [fmri, bold_signal, bold_fmri, rsfmri, rs_fmri, resting_state, task_fmri, nilearn, mne, braindecode, neuroimaging, connectome, functional_connectivity, parcellation, roi_ts, fmriprep, spm, spm12, spm_vol, spm_read_vols, spm_jobman, afni, fsl, freesurfer, fsaverage, bids, pybids, openneuro, human_connectome, fmri_tr, repetition_time, hemodynamic, hrf, mvpa, searchlight, glm_fmri, eeg, meg, erp, psychopy, cognitive, neuroscience, cortical_thickness, voxelwise, mni152, schaefer, glasser]
+  statsmodels: [panelols, pyfixest, linearmodels, fixed_effects, twfe, diff_in_diff, did_att, att_gt, iv2sls, instrumental_variable, synthetic_control, event_study, rel_time, reghdfe, fixest, cluster_entity, cluster_time, firm_id, gvkey, permno, county_fips, state_fips, household_id, worker_id, log_wage, gdp_per_capita, eeg, meg, fmri, bold_signal, bold_fmri, erp, mne, nilearn, roi_ts, connectome, brain_region, brain_age, brainage, adhd, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, reaction_time, rt_ms, cronbach_alpha, cohens_d, hedges_g, d_prime, participant_id, grim, grimmer, statcheck, rdrobust]
+  pingouin: [eeg, meg, fmri, bold_signal, bold_fmri, erp, mne, nilearn, braindecode, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, cronbach_alpha, cohens_d, hedges_g, d_prime, participant_id, rm_anova, mixed_anova, ancova, mediation, moderation, questionnaire, bfi_score, subscale_score, grim, grimmer, statcheck, econometrics, panelols, diff_in_diff]
+  lme4: [eeg, meg, fmri, bold_signal, bold_fmri, erp, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, cronbach_alpha, cohens_d, hedges_g, d_prime, participant_id, stimulus_id, psychopy, jspsych, questionnaire, afex, ez, ezanova, ggstatsplot, bayesfactor, lavaan, psych, econometrics, fixest, plm, firm_id, household_id, school_id, district_id]
+  lmerTest: [eeg, meg, fmri, bold_signal, bold_fmri, erp, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, cronbach_alpha, cohens_d, hedges_g, d_prime, participant_id, stimulus_id, psychopy, jspsych, questionnaire, afex, ez, ezanova, ggstatsplot, bayesfactor, lavaan, psych, econometrics, fixest, plm, firm_id, household_id, school_id, district_id]
+  brms: [eeg, meg, fmri, bold_signal, bold_fmri, erp, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, cronbach_alpha, cohens_d, hedges_g, d_prime, participant_id, stimulus_id, psychopy, jspsych, questionnaire, lavaan, psych, bayesfactor, ggstatsplot, ezanova, econometrics, diff_in_diff, firm_id, household_id]
+  rstatix: [anova_test, get_anova_table, ezanova, friedman_effsize, cohens_d, hedges_g, eta_squared, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, participant_id, eeg, meg, fmri, bold_signal, bold_fmri, erp, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, afex, ez, psych, lavaan, ggstatsplot, bayesfactor, psychopy, jspsych, questionnaire, econometrics, diff_in_diff]
+  glmnet: [eeg, meg, fmri, bold_signal, bold_fmri, erp, mne, nilearn, neuroimaging, connectome, roi_ts, parcellation, fmriprep, freesurfer, bci, motor_imagery, likert, psychometric, psychology, cognitive, reaction_time, participant_id, econometrics, fixest, plm, lfe, diff_in_diff, synthetic_control, rdrobust, firm_id, county_fips, gvkey, household_id]
+  torch: [eeg, meg, fmri, bold_signal, bold_fmri, erp, mne, nilearn, braindecode, pyriemann, moabb, eeglab, fieldtrip, erplab, bci, motor_imagery, sleep_stage, polysomnography, eegnet, shallowconvnet, deep4net, connectome, roi_ts, parcellation, fmriprep, freesurfer, neuroimaging, openneuro, human_connectome, fmri_tr, bandpower, psd_alpha, psychopy, psychometric, reaction_time, econometrics, panelols, diff_in_diff, synthetic_control]
+  caret: [eeg, meg, fmri, bold_signal, bold_fmri, erp, eegutils, neuroimaging, connectome, roi_ts, fmriprep, freesurfer, bci, motor_imagery, likert, psychometric, psychology, cognitive, reaction_time, participant_id, econometrics, fixest, plm, diff_in_diff, firm_id, county_fips, household_id]
+  rsample: [eeg, meg, fmri, bold_signal, bold_fmri, erp, eegutils, neuroimaging, connectome, roi_ts, fmriprep, freesurfer, bci, motor_imagery, likert, psychometric, psychology, cognitive, reaction_time, participant_id, econometrics, fixest, plm, diff_in_diff, firm_id, county_fips, household_id]
+  sandwich: [fixest, plm, lfe, did, synth, augsynth, tidysynth, matchit, weightit, rdrobust, ivreg, aer, estimatr, reghdfe, econometrics, diff_in_diff, firm_id, county_fips, gvkey, household_id, vcovcl, vcovcr, vcovscc, psych, lavaan, semtools, likert, psychometric, eeg, fmri]
+  lmtest: [fixest, plm, lfe, did, synth, augsynth, tidysynth, matchit, weightit, rdrobust, ivreg, aer, estimatr, reghdfe, econometrics, diff_in_diff, firm_id, county_fips, gvkey, household_id, vcovcl, vcovcr, vcovscc, psych, lavaan, semtools, likert, psychometric, eeg, fmri]
+  emmeans: [eeg, meg, fmri, bold_signal, bold_fmri, erp, neuroimaging, roi_ts, connectome, fmriprep, freesurfer, likert, likert_score, likert_mean, psychometric, psychology, cognitive, reaction_time, rt_ms, cohens_d, hedges_g, participant_id, afex, ez, ezanova, ggstatsplot, bayesfactor, psych, lavaan, psychopy, jspsych]
+  metafor: [psychology, cognitive, psychometric, cohens_d, hedges_g, likert, grim, grimmer, statcheck, econometrics, diff_in_diff, eeg, fmri, neuroimaging, phq9, gad7, schizophrenia, depression, adhd]
+
+# Characteristic neuroimaging, EEG/MEG, fNIRS, and econometrics file extensions
+# (Shared extensions .m, .do, .nii, .nii.gz, .edf, .rds are strictly conditionally gated below)
+detect_extensions:
+  - .fif
+  - .vhdr
+  - .vmrk
+  - .eeg
+  - .bdf
+  - .gdf
+  - .set
+  - .fdt
+  - .cnt
+  - .snirf
+  - .dta
+  - .m
+  - .do
+  - .nii
+  - .nii.gz
+  - .edf
+  - .rds
+
+# Conditional extension gates preventing cross-domain misrouting with clinical radiology, MATLAB engineering/geo, or generic R
+conditional_extensions:
+  .m: [eeglab, fieldtrip, erplab, spm, spm12, spm_vol, spm_read_vols, spm_write_vol, spm_jobman, spm_spm, spm_select, spm_get_data, pop_loadset, pop_runica, pop_eegfiltnew, pop_epoch, pop_rmbase, pop_reref, pop_saveset, pop_newset, pop_resample, pop_iclabel, pop_subcomp, pop_chanedit, pop_loadbv, eeg_checkset, eeg_regepochs, ft_preprocessing, ft_timelockanalysis, ft_freqanalysis, ft_componentanalysis, ft_sourceanalysis, ft_connectivityanalysis, ft_definetrial, ft_redefinetrial, ft_timelockstatistics, ft_freqstatistics, ft_rejectvisual, cosmo, cosmo_fmri_dataset, cosmo_meeg_dataset, cosmo_searchlight, cosmo_crossvalidate, cosmo_nfold_partitioner, cosmo_nchoosek_partitioner, cosmo_classify_lda, cosmo_classify_svm, cosmo_classify_nn, cosmo_classify_naive_bayes, cosmo_target_dsm_corr_measure, cosmo_dissimilarity_matrix_measure, cosmo_map2fmri, psychdefaultsetup, psychimaging, psychportaudio, psychtoolbox, fmri, eeg, meg, ieeg, ecog, seeg, bold_signal, bold_fmri, erp, runica, bci, motor_imagery, neuroimaging, marsbar, brainstorm, connectome, roi_ts, parcellation, resting_state, fmriprep, freesurfer, fsaverage, lh_pial, rh_pial, bids_dir, bids_id, load_untouch_nii, load_nii, glasser, hrf, psychometric, psth]
+  .do: [reghdfe, xtreg, xtset, tsset, areg, ivregress, ivreghdfe, synth, csdid, did_multiplegt, eventdd, eststo, esttab, outreg2, vce, absorb, rdrobust, psmatch2, teffects, ebalance, ppmlhdfe, xtscc, boottest, diff_in_diff, econometrics, firm_id, county_fips, state_fips, gvkey]
+  .nii: [fmri, bold_signal, bold_fmri, resting_state, rsfmri, rs_fmri, task_fmri, nilearn, mne, braindecode, neuroimaging, connectome, roi_ts, functional_connectivity, parcellation, bids, pybids, fmriprep, spm, spm12, spm_vol, spm_read_vols, spm_jobman, afni, fsl, freesurfer, fsaverage, human_connectome, openneuro, fmri_tr, repetition_time, hemodynamic, hrf, glm_fmri, mvpa, searchlight, voxelwise, schaefer, glasser, mni152]
+  .nii.gz: [fmri, bold_signal, bold_fmri, resting_state, rsfmri, rs_fmri, task_fmri, nilearn, mne, braindecode, neuroimaging, connectome, roi_ts, functional_connectivity, parcellation, bids, pybids, fmriprep, spm, spm12, spm_vol, spm_read_vols, spm_jobman, afni, fsl, freesurfer, fsaverage, human_connectome, openneuro, fmri_tr, repetition_time, hemodynamic, hrf, glm_fmri, mvpa, searchlight, voxelwise, schaefer, glasser, mni152]
+  .edf: [mne, eeg, meg, erp, eeglab, fieldtrip, erplab, braindecode, pyriemann, moabb, yasa, bci, motor_imagery, sleep_stage, polysomnography, psg, montage, bandpower, alpha_power, theta_power, csp, ica, eeg_epochs, chb_mit, neuroimaging]
+  .rds: [fixest, plm, lfe, did, synth, augsynth, tidysynth, matchit, weightit, rdrobust, lavaan, semtools, bootnet, psych, mirt, afex, ez, ezanova, ggstatsplot, bayesfactor, eegutils, erpr, fmri, eeg, econometrics, likert, psychometric, participant_id]
+
+# Characteristic tabular headers & code identifiers (shared/generic tokens are down-weighted below)
+detect_columns:
+  - participant_id
+  - bids_id
+  - bids
+  - fmriprep
+  - freesurfer
+  - fsaverage
+  - roi_ts
+  - connectome
+  - eeglab
+  - fieldtrip
+  - erplab
+  - ft_preprocessing
+  - ft_timelockanalysis
+  - ft_freqanalysis
+  - ft_componentanalysis
+  - ft_sourceanalysis
+  - ft_connectivityanalysis
+  - pop_loadset
+  - pop_eegfiltnew
+  - eeg_checkset
+  - pop_epoch
+  - pop_runica
+  - pop_iclabel
+  - spm_vol
+  - spm_read_vols
+  - spm_jobman
+  - spm_write_vol
+  - cosmo_fmri_dataset
+  - cosmo_meeg_dataset
+  - cosmo_searchlight
+  - cosmo_crossvalidate
+  - cosmo_nfold_partitioner
+  - cosmo_classify_lda
+  - cosmo_classify_svm
+  - psychdefaultsetup
+  - psychtoolbox
+  - ezanova
+  - ggstatsplot
+  - bayesfactor
+  - load_untouch_nii
+  - load_nii
+  - glasser
+  - ieeg
+  - ecog
+  - seeg
+  - lfp
+  - psth
+  - jspsych
+  - psychometric
+  - phq9
+  - gad7
+  - adhd
+  - brain_age
+  - brainage
+  - subcortical
+  - subcortex
+  - hrf
+  - lh_pial
+  - rh_pial
+  - miniscope
+  - optogenetics
+  - photometry
+  - eeg_channel
+  - montage
+  - fmri_tr
+  - repetition_time
+  - bold_signal
+  - brain_region
+  - erp_amplitude
+  - bandpower
+  - alpha_power
+  - theta_power
+  - psd_alpha
+  - fmri_run
+  - likert_score
+  - likert_mean
+  - cronbach_alpha
+  - reaction_time
+  - rt_ms
+  - d_prime
+  - cohens_d
+  - hedges_g
+  - bfi_score
+  - subscale_score
+  - psychometric_score
+  - stimulus_id
+  - firm_id
+  - gvkey
+  - permno
+  - cusip
+  - county_fips
+  - state_fips
+  - fips_code
+  - municipality_id
+  - household_id
+  - hh_id
+  - worker_id
+  - school_id
+  - district_id
+  - post_treat
+  - did_att
+  - att_gt
+  - rel_time
+  - event_study_time
+  - running_var
+  - iv_instrument
+  - first_stage_f
+  - log_wage
+  - gdp_per_capita
+  - unemployment_rate
+  - subject_id
+  - sub_id
+  - session_id
+  - run_id
+  - trial_id
+  - window_id
+  - epoch_id
+  - recording_id
+  - voxel_id
+  - roi_id
+  - t_stat
+  - f_stat
+  - chi2_stat
+  - df1
+  - df2
+  - propensity_score
+  - event_time
+
+# Ambiguous/shared columns get reduced profiler weight so clinical, omics, geo, CV/NLP, or general ML repos never cross-activate
+low_specificity_columns:
+  - subject_id
+  - sub_id
+  - session_id
+  - run_id
+  - trial_id
+  - window_id
+  - epoch_id
+  - recording_id
+  - voxel_id
+  - roi_id
+  - t_stat
+  - f_stat
+  - chi2_stat
+  - df1
+  - df2
+  - propensity_score
+  - event_time
+
+# Subject, participant, recording, and panel entity keys that must remain isolated across train/val/test splits
+group_keys:
+  - subject_id
+  - sub_id
+  - subj_id
+  - subject
+  - participant_id
+  - participant
+  - bids_id
+  - session_id
+  - session
+  - recording_id
+  - recording
+  - run_id
+  - patient_id
+  - firm_id
+  - gvkey
+  - permno
+  - household_id
+  - hh_id
+  - individual_id
+  - worker_id
+  - county_fips
+  - state_fips
+  - school_id
+  - district_id
+  - respondent_id
+  - user_id
+  - cluster_id
+  - panel_id
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+
+# Bounded neuro/psych/econ metrics (strictly non-negative or bounded)
+physical_bounds:
+  r2: {max: 1.0001, inclusive_max: true}
+  r_squared: {max: 1.0001, inclusive_max: true}
+  r2_score: {max: 1.0001, inclusive_max: true}
+  pearson_r: {min: -1.0001, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  spearman_rho: {min: -1.0001, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  cronbach_alpha: {max: 1.0001, inclusive_max: true}
+  f_stat: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  chi2_stat: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  reaction_time: {min: 0.0, inclusive_min: false, tol: 1e-9}
+  rt_ms: {min: 0.0, inclusive_min: false, tol: 1e-9}
+
+# Legitimately signed (positive or negative) neuro/psych/econ statistics & signals — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - t_stat
+  - t_value
+  - z_score
+  - z_stat
+  - beta
+  - coef
+  - coefficient
+  - estimate
+  - effect_size
+  - cohens_d
+  - hedges_g
+  - glass_delta
+  - erp
+  - erp_amplitude
+  - bold
+  - bold_signal
+  - psc
+  - log_odds
+  - att
+  - ate
+  - late
+  - itt
+  - did
+  - did_att
+  - att_gt
+  - diff
+  - mean_diff
+  - residual
+  - residuals
+  - pearson_r
+  - spearman_rho
+  - correlation
+  - fisher_z
+  - d_prime
+  - criterion_c
+  - factor_loading
+  - pca
+  - ica
+  - log_return
+  - excess_return
+  - elasticity
+  - treatment_effect
+
+# High-specificity README / manifest phrases for neuro/psych/econ repos using pure Python/MATLAB/R
+detect_readme_phrases:
+  - fmri
+  - rs-fmri
+  - eeg
+  - meg
+  - neuroimaging
+  - neuroimage
+  - neuroscience
+  - connectome
+  - brain age
+  - cortical
+  - subcortical
+  - hippocampal
+  - psychiatry
+  - psychiatric
+  - schizophrenia
+  - bipolar
+  - adhd
+  - psychometric
+  - econometrics
+  - econometric
+  - difference-in-differences
+  - diff-in-diff
+  - synthetic control
+  - instrumental variable
+  - causal inference
+  - panel data
+  - fixed effects
+  - event study
+  - reghdfe
+  - fixest
+  - eeglab
+  - fieldtrip
+  - freesurfer
+  - fmriprep
+  - spm12
+  - openneuro
+
+# Domain suppressions (STAT-006 hard mathematical domain invariants ALWAYS remain active!)
+suppress_rules:
+  - rule_id: gwas_microscopic_p
+    pattern: "voxel|voxelwise|whole_?brain|fmri|bold_?signal|nilearn|spm12?|tfce|mass_?univariate|meg|eeg|erp|census|admin_?data|reghdfe|fixest"
+    reason: "Legitimate extreme p-values in whole-brain mass-univariate neuroimaging (fMRI/EEG/MEG) and large-N administrative econometrics panels."
+  - rule_id: CLIN-DEPLOY-004
+    context_keywords: [t_stat, z_score, cohens_d, hedges_g, effect_size, beta, coef, did, att, ate, erp, bold_signal, eeg, fmri, meg, mae, rmse, residual, diff, bandpower, psd, fft, hilbert, plv, coherence, factor_loading, loading, corr, pearson, likert, panel, reghdfe, fixest]
+    reason: "abs() is mathematically required for two-tailed |t|/|z| tests, effect-size magnitudes, ERP/EEG envelopes, factor loadings, and econometric residuals."
+  - rule_id: DEPLOY-001
+    context_keywords: [t_stat, z_score, cohens_d, hedges_g, effect_size, beta, coef, did, att, ate, erp, bold_signal, eeg, fmri, meg, mae, rmse, residual, diff, bandpower, psd, fft, hilbert, plv, coherence, factor_loading, loading, corr, pearson]
+    reason: "abs() in neuro/psych/econ test statistics, signal envelopes, and residuals is mathematically valid."
+  - rule_id: CLIN-SIGN-001
+    context_keywords: [t_stat, z_score, cohens_d, hedges_g, effect_size, beta, coef, did, att, ate, erp, bold_signal, eeg, fmri, meg, mae, residual, diff, factor_loading, corr]
+    reason: "abs() in neuro/psych/econ statistics and signal analysis is mathematically valid."

@@ -1,0 +1,410 @@
+# SciAudit Declarative Domain Axiom Card: Geosciences, Climate, Remote Sensing, Hydrology, Ecology & Time-Series ML
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: geo_env_ts
+display_name: "Geosciences, Climate, Remote Sensing, Hydrology, Ecology & Time-Series ML"
+description: "Forensic integrity axioms for geospatial ML, remote sensing, hydrology, climate/meteorology, ecology, and time-series forecasting pipelines (Python, R & MATLAB)."
+domain_plugin: geo_env_ts
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Unambiguous Python & R geospatial, climate, remote sensing, hydrology, and time-series ML libraries
+# (Generic statsmodels / pywt / arch are conditionally gated below to prevent cross-domain misrouting)
+detect_imports:
+  - rasterio
+  - geopandas
+  - xarray
+  - netCDF4
+  - cartopy
+  - pyproj
+  - shapely
+  - fiona
+  - rioxarray
+  - geemap
+  - satpy
+  - metpy
+  - PyEMD
+  - EMD
+  - vmdpy
+  - prophet
+  - fbprophet
+  - darts
+  - sktime
+  - tsfresh
+  - pmdarima
+  - hydroeval
+  - spotpy
+  - neuralhydrology
+  - sf
+  - terra
+  - raster
+  - sp
+  - blockCV
+  - spatialsample
+  - forecast
+  - tseries
+  - cdsapi
+  - ncdf4
+  - stars
+  - spdep
+  - gstat
+  - CAST
+  - fable
+  - tsibble
+  - earthpy
+  - osgeo
+  - pymannkendall
+  - cfgrib
+  - cftime
+  - h5netcdf
+  - hydroGOF
+  - hydroTSM
+  - exactextractr
+  - rgdal
+  - rgeos
+  - elevatr
+  - climdex.pcic
+  - ClimProjDiags
+  - s2dv
+  - evd
+  - lfstat
+  - EGRET
+  - dataRetrieval
+  - hydromad
+  - geosphere
+  - spTimer
+  - spacetime
+  - rasterVis
+  - maptools
+  - rnaturalearth
+  - rworldmap
+  - tmap
+  - dismo
+  - biomod2
+  - ENMeval
+  - RStoolbox
+  - lidR
+  - oce
+  - marmap
+  - SPEI
+  - airGR
+  - imputeTS
+  - Rlibeemd
+  - VMDecomp
+  - RNetCDF
+  - tidync
+  - cmocean
+  - geosoup
+  - gdal
+  - xclim
+  - climpred
+  - xesmf
+  - salem
+  - pyhdf
+  - sperrorest
+  - mlr3spatiotempcv
+  - statsmodels
+  - pywt
+  - arch
+  - zoo
+  - xts
+
+# Generic stats / wavelet / volatility / R-ML packages activated ONLY with unambiguous geo/env/time-series context
+conditional_imports:
+  statsmodels: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, buoy_id, vmd, emd, eemd, ceemdan, seasonal_decompose, stl, arima, sarima, sarimax, forecast, forecasting, time_series, timeseries, climate, weather, hydrology, hydrological, meteorology, remote_sensing, landsat, sentinel, modis, era5, cmip6, enso, spei, pdsi, drought, flood, air_quality, wind_speed, evapotranspiration, groundwater, glacier, wildfire, landslide, ecology, netcdf, geotiff, shapefile, rolling_origin, lag_1]
+  pywt: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, buoy_id, vmd, emd, eemd, ceemdan, imf, imfs, forecast, forecasting, time_series, timeseries, climate, hydrology, hydrological, meteorology, remote_sensing, air_quality, wind_speed, solar_irradiance, drought, flood, runoff_pred, load_forecast, netcdf, geotiff]
+  arch: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, vmd, emd, eemd, ceemdan, forecast, forecasting, time_series, timeseries, climate, hydrology, meteorology, wind_speed, air_quality, drought, flood, rainfall]
+  caret: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, watershed, catchment, blockcv, spatialsample, sf, terra, raster, sp, rgdal, rgeos, exactextractr, hydrogof, hydrotsm, egret, dataretrieval, geosphere, rastervis, maptools, landsat, sentinel, modis, landslide, species_distribution, hydrology, climate, remote_sensing, forecast, tseries, time_series, timeseries, timeslice]
+  rsample: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, watershed, catchment, blockcv, spatialsample, sf, terra, raster, sp, rgdal, rgeos, exactextractr, hydrogof, hydrotsm, egret, dataretrieval, geosphere, rastervis, maptools, landsat, sentinel, modis, landslide, hydrology, climate, remote_sensing, forecast, tseries, time_series, timeseries, rolling_origin]
+  zoo: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, watershed, catchment, hydrology, hydrological, climate, meteorology, drought, flood, rainfall, evapotranspiration, groundwater, glacier, era5, cmip6, spei, pdsi, hydrogof, hydrotsm, egret, dataretrieval, hydromad, lfstat, sf, terra, raster, ncdf4, netcdf, geotiff]
+  xts: [latitude, longitude, ndvi, evi, precipitation, precip, runoff, streamflow, pm25, pm10, aqi, soil_moisture, soil_organic_carbon, water_quality, nse, kge, station_id, stationid, basin_id, watershed_id, catchment_id, gauge_id, gage_id, huc12, huc8, watershed, catchment, hydrology, hydrological, climate, meteorology, drought, flood, rainfall, evapotranspiration, groundwater, glacier, era5, cmip6, spei, pdsi, hydrogof, hydrotsm, egret, dataretrieval, hydromad, lfstat, sf, terra, raster, ncdf4, netcdf, geotiff]
+
+# Unambiguous geospatial/climate/earth-observation file extensions (.tif/.tiff/.hdf/.m conditionally gated below)
+detect_extensions:
+  - .nc
+  - .nc4
+  - .grib
+  - .grib2
+  - .shp
+  - .geojson
+  - .gpkg
+  - .he5
+  - .tif
+  - .tiff
+  - .hdf
+  - .m
+
+# Generic raster/hierarchical/MATLAB extensions only activate geo_env_ts when unambiguous geo/RS/hydro/climate tokens exist
+conditional_extensions:
+  .tif: [rasterio, geopandas, xarray, rioxarray, gdal, osgeo, geotiff, geotiffread, readgeoraster, landsat, sentinel, modis, ndvi, evi, dem, srtm, elevation, latitude, longitude, crs, epsg, utm, wgs84, shapefile, geojson, netcdf, era5, chirps, trmm, gpm, grace, smap, terra, raster, sf, stars, rgdal, rgeos, exactextractr, rastervis, geemap, satpy, metpy, satellite, remote_sensing, landcover, lulc, watershed, basin, catchment, hydrology, climate, precipitation, runoff, streamflow, soil_moisture, soil_organic_carbon, water_quality, pm25, aod, lst, albedo, glacier, snow, wildfire, landslide, canopy, biomass]
+  .tiff: [rasterio, geopandas, xarray, rioxarray, gdal, osgeo, geotiff, geotiffread, readgeoraster, landsat, sentinel, modis, ndvi, evi, dem, srtm, elevation, latitude, longitude, crs, epsg, utm, wgs84, shapefile, geojson, netcdf, era5, chirps, trmm, gpm, grace, smap, terra, raster, sf, stars, rgdal, rgeos, exactextractr, rastervis, geemap, satpy, metpy, satellite, remote_sensing, landcover, lulc, watershed, basin, catchment, hydrology, climate, precipitation, runoff, streamflow, soil_moisture, soil_organic_carbon, water_quality, pm25, aod, lst, albedo, glacier, snow, wildfire, landslide, canopy, biomass]
+  .hdf: [rasterio, geopandas, xarray, rioxarray, gdal, osgeo, pyhdf, modis, landsat, sentinel, ndvi, evi, trmm, gpm, grace, smap, era5, cmip6, latitude, longitude, satellite, remote_sensing, netcdf, satpy, metpy, climate, hydrology, precipitation, runoff, streamflow, soil_moisture, pm25, aod, lst, glacier, snow, atmosphere, meteorology, earth]
+  .m: [geotiffread, readgeoraster, shaperead, ncread, ncinfo, geoscatter, geoshow, worldmap, m_map, m_proj, m_coast, m_pcolor, m_grid, ceemdan, eemd, vmd, streamflow, precipitation, runoff, watershed, catchment, hydrology, hydrological, cmip6, era5, era5_land, fluxnet, landsat, sentinel, modis, ndvi, evi, soil_moisture, soil_organic_carbon, water_quality, biogeography, permafrost, glacier, ice_mask, bedmap2, ssta, ersstv4, enso, spei, pdsi, nse, kge, geotiff, shapefile, netcdf, huc12, huc8, stationid, gage_id]
+
+# Characteristic tabular headers & code identifiers (ambiguous IDs down-weighted below)
+detect_columns:
+  - station_id
+  - stationid
+  - site_id
+  - siteid
+  - gauge_id
+  - gage_id
+  - basin_id
+  - watershed_id
+  - catchment_id
+  - huc12
+  - huc8
+  - tile_id
+  - plot_id
+  - grid_id
+  - location_id
+  - sensor_id
+  - buoy_id
+  - latitude
+  - longitude
+  - ndvi
+  - evi
+  - precipitation
+  - runoff
+  - streamflow
+  - discharge
+  - pm25
+  - pm10
+  - aqi
+  - soil_moisture
+  - soil_organic_carbon
+  - socd
+  - water_quality
+  - watershed
+  - catchment
+  - hydrology
+  - groundwater
+  - permafrost
+  - glacier
+  - biogeography
+  - cmip6
+  - era5
+  - fluxnet
+  - nse
+  - kge
+  - evapotranspiration
+  - wind_speed
+  - spei
+  - pdsi
+  - snow_depth
+  - chlorophyll_a
+  - ceemdan
+  - geotiffread
+  - readgeoraster
+  - shaperead
+  - ncread
+  - ncinfo
+  - geoshow
+  - worldmap
+  - m_map
+  - m_proj
+  - m_coast
+
+# Shared/ambiguous headers receive reduced profiler weight so clinical/pathology/general ML never cross-route
+low_specificity_columns:
+  - site_id
+  - siteid
+  - location_id
+  - sensor_id
+  - plot_id
+  - grid_id
+  - tile_id
+  - discharge
+
+# Spatial/station/catchment/tile entity keys that must stay isolated across train/val/test splits
+group_keys:
+  - station_id
+  - stationid
+  - site_id
+  - siteid
+  - gauge_id
+  - gage_id
+  - basin_id
+  - watershed_id
+  - catchment_id
+  - huc12
+  - huc8
+  - huc_12
+  - huc_8
+  - tile_id
+  - plot_id
+  - grid_id
+  - location_id
+  - sensor_id
+  - buoy_id
+  - station
+  - gauge
+  - basin
+  - watershed
+  - catchment
+  - tile
+  - grid_cell
+  - huc_id
+  - reach_id
+  - subbasin_id
+  - transect_id
+  - quadrat_id
+  - tower_id
+  - well_id
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+
+# Physically & hydrologically bounded quantities and metrics enforced by GEO-004
+physical_bounds:
+  nse: {max: 1.0001, inclusive_max: true, note: "Nash-Sutcliffe Efficiency ranges (-inf, 1.0]."}
+  kge: {max: 1.0001, inclusive_max: true, note: "Kling-Gupta Efficiency ranges (-inf, 1.0]."}
+  r2: {max: 1.0001, inclusive_max: true}
+  r_squared: {max: 1.0001, inclusive_max: true}
+  r2_score: {max: 1.0001, inclusive_max: true}
+  ndvi: {min: -1.01, max: 1.01, inclusive_min: true, inclusive_max: true}
+  evi: {min: -1.01, max: 1.01, inclusive_min: true, inclusive_max: true}
+  precipitation: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  precip: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  rainfall: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  runoff: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  streamflow: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  discharge: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  wind_speed: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  pm25: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  pm10: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  aqi: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  soil_moisture: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  rh: {min: 0.0, max: 100.5, inclusive_min: true, inclusive_max: true, tol: 1e-6}
+  relative_humidity: {min: 0.0, max: 100.5, inclusive_min: true, inclusive_max: true, tol: 1e-6}
+  rmse: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mae: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mse: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mape: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  medae: {min: 0.0, inclusive_min: true, tol: 1e-9}
+
+# Legitimately signed (positive or negative) climate/geoscience quantities — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - temperature
+  - temp
+  - t2m
+  - sst
+  - tmin
+  - tmax
+  - tmean
+  - air_temp
+  - air_temperature
+  - dewpoint
+  - anomaly
+  - flux
+  - nee
+  - gpp
+  - sensible_heat
+  - latent_heat
+  - net_radiation
+  - co2_flux
+  - ch4_flux
+  - heat_flux
+  - mass_balance
+  - elevation
+  - altitude
+  - dem
+  - lat
+  - lon
+  - latitude
+  - longitude
+  - spei
+  - spi
+  - pdsi
+  - enso
+  - oni
+  - nao
+  - pdo
+  - amo
+  - iod
+  - bias
+  - pbias
+  - mbe
+  - residual
+  - diff
+  - trend
+  - slope
+  - u_wind
+  - v_wind
+  - u10
+  - v10
+  - sea_level_anomaly
+
+# High-specificity README / manifest phrases for repos using pure NumPy/PyTorch/R without rasterio/geopandas
+detect_readme_phrases:
+  - climate
+  - climate change
+  - remote sensing
+  - satellite
+  - hydrology
+  - hydrological
+  - streamflow
+  - watershed
+  - catchment
+  - precipitation
+  - rainfall
+  - wildfire
+  - drought
+  - soil moisture
+  - soil organic carbon
+  - air quality
+  - pm2.5
+  - pm25
+  - landsat
+  - sentinel-2
+  - modis
+  - era5
+  - cmip6
+  - geospatial
+  - geoscience
+  - earth observation
+  - oceanography
+  - sea surface temperature
+  - glacier
+  - permafrost
+  - evapotranspiration
+  - groundwater
+  - landslide
+  - species distribution
+  - fluxnet
+  - geotiff
+  - wastewater
+  - meteorological
+  - atmospheric
+  - pollutant
+  - copernicus
+  - sediment
+  - estuary
+
+# Exempt legitimate abs() in MAE/bias/flux/hydrology formulas; STAT-006 remains ALWAYS-ON
+suppress_rules:
+  - rule_id: CLIN-DEPLOY-004
+    context_keywords: [mae, mean_absolute_error, bias, pbias, flux, nee, gpp, residual, error, diff, anomaly, nse, kge, rmse, runoff, streamflow, precipitation, precip, temp, temperature, wind, pm25, pm10, ndvi, evi, soil_moisture, water_balance, energy_balance, trend, slope, coef, beta]
+    reason: "abs() is mathematically required in MAE, PBIAS, flux, water-balance, regression-coefficient, and residual formulas in geosciences, hydrology, and climate forecasting."
+  - rule_id: DEPLOY-001
+    context_keywords: [mae, mean_absolute_error, bias, pbias, flux, nee, gpp, residual, error, diff, anomaly, nse, kge, rmse, runoff, streamflow, precipitation, precip, temp, temperature, wind, pm25, pm10, ndvi, evi, soil_moisture]
+    reason: "abs() is mathematically required in MAE, PBIAS, flux, and residual formulas in geosciences and environmental modeling."
+  - rule_id: CLIN-SIGN-001
+    context_keywords: [mae, bias, pbias, flux, nee, gpp, residual, error, diff, anomaly, nse, kge, rmse, runoff, streamflow, precipitation, temp, temperature, ndvi]
+    reason: "abs() in geoscience/hydrology error metrics, flux magnitudes, and bias terms is mathematically valid."

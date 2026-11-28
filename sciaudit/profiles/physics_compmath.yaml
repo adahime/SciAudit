@@ -1,0 +1,395 @@
+# SciAudit Declarative Domain Axiom Card: Physics, Astrophysics, Quantum Computing/QML, MD & Computational Mathematics
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: physics_compmath
+display_name: "Physics, Astrophysics, Quantum Computing/QML, Molecular Dynamics & Computational Mathematics"
+description: "Forensic integrity axioms for physics, astrophysics/cosmology, quantum computing/QML, molecular dynamics/MLIP, PINNs/neural operators, PDE solvers, and Bayesian/MCMC inference (Python AST + CSV/TSV/XLSX)."
+domain_plugin: physics_compmath
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Strong, unambiguous physics, astrophysics, HEP, quantum, PDE/PINN/FEM, and MD libraries
+# (Generic/shared libraries like jax, flax, optax, ase, pymatgen, sympy, arviz, pymc, numpyro, torch, equinox
+#  are STRICTLY gated below in conditional_imports to guarantee zero cross-talk on Disciplines #1-#6.)
+detect_imports:
+  - astropy
+  - healpy
+  - lightkurve
+  - emcee
+  - dynesty
+  - ultranest
+  - bilby
+  - gwpy
+  - pycbc
+  - uproot
+  - awkward
+  - iminuit
+  - qiskit
+  - pennylane
+  - qutip
+  - cirq
+  - pyscf
+  - quspin
+  - netket
+  - deepxde
+  - neuralop
+  - modulus
+  - fenics
+  - dolfin
+  - dolfinx
+  - firedrake
+  - dedalus
+  - fipy
+  - MDAnalysis
+  - mdtraj
+  - openmm
+  - hoomd
+  - lammps
+  - schnetpack
+  - nequip
+  - mace
+  - deepmd
+  - pysr
+  - pysindy
+  - diffrax
+  - cobaya
+  - camb
+  - classy
+  - yt
+  - pynbody
+  - galpy
+  - sunpy
+  - plasmapy
+  - pymbar
+  - alchemlyb
+  - meep
+  - kwant
+  - triqs
+
+# Shared/ambiguous libraries activate physics_compmath ONLY when paired with strong physics/compmath tokens
+# (NEVER include generic tokens like energy, loss, grid, force, state, wave, field, beta, alpha, temp, data, phase, hcp!)
+conditional_imports:
+  jax: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, cobaya, camb, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, quasar, pulsar, supernova, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qasm, qubit, qubits, vqe, qaoa, vqc, variational_quantum, quantum_circuit, density_matrix, entanglement_entropy, von_neumann_entropy, state_fidelity, gate_fidelity, hamiltonian, schrodinger, lindblad, ising, heisenberg, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, poisson_eq, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, fno1d, fno2d, fno3d, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, molecular_dynamics, verlet, thermostat, traj_id, lammpstrj, meep, kwant, triqs, fdtd, maxwell, fokker_planck, lattice_boltzmann, inverse_problem, state_tomography]
+  flax: [astropy, healpy, lightkurve, emcee, bilby, gwpy, pycbc, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, qubits, vqe, qaoa, vqc, quantum_circuit, density_matrix, entanglement_entropy, von_neumann_entropy, state_fidelity, gate_fidelity, hamiltonian, schrodinger, ising, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, fno1d, fno2d, fno3d, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, molecular_dynamics, verlet, traj_id, meep, kwant, triqs, fdtd, fokker_planck]
+  optax: [astropy, healpy, lightkurve, emcee, bilby, gwpy, pycbc, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, qubits, vqe, qaoa, vqc, quantum_circuit, density_matrix, entanglement_entropy, von_neumann_entropy, state_fidelity, gate_fidelity, hamiltonian, schrodinger, ising, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, fno1d, fno2d, fno3d, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, molecular_dynamics, verlet, traj_id, meep, kwant, triqs, fdtd, fokker_planck]
+  equinox: [astropy, healpy, lightkurve, emcee, bilby, gwpy, pycbc, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, qubits, vqe, qaoa, vqc, quantum_circuit, density_matrix, hamiltonian, schrodinger, ising, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, fno1d, fno2d, fno3d, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, molecular_dynamics, verlet, traj_id, meep, kwant, triqs, fdtd, fokker_planck]
+  torch: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, cobaya, camb, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, quasar, pulsar, supernova, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qasm, qubit, qubits, vqe, qaoa, vqc, variational_quantum, quantum_circuit, density_matrix, entanglement_entropy, von_neumann_entropy, state_fidelity, gate_fidelity, hamiltonian, schrodinger, lindblad, ising, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, poisson_eq, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, fno1d, fno2d, fno3d, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, molecular_dynamics, verlet, thermostat, traj_id, lammpstrj, meep, kwant, triqs, fdtd, fokker_planck, lattice_boltzmann]
+  ase: [mdanalysis, mdtraj, openmm, hoomd, lammps, lammpstrj, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, verlet, thermostat, barostat, molecular_dynamics, traj_id, md_traj, trajectory_frames, umbrella_sampling, metadynamics, free_energy_perturbation, pyscf, qiskit, pennylane, qutip, hamiltonian, schrodinger, pinn, navier_stokes, astropy, emcee]
+  pymatgen: [mdanalysis, mdtraj, openmm, hoomd, lammps, lammpstrj, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, verlet, thermostat, barostat, molecular_dynamics, traj_id, md_traj, trajectory_frames, umbrella_sampling, metadynamics, pyscf, qiskit, pennylane, qutip, hamiltonian, schrodinger, pinn, navier_stokes, astropy, emcee]
+  sympy: [astropy, healpy, lightkurve, emcee, dynesty, bilby, gwpy, pycbc, uproot, iminuit, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, qubits, vqe, qaoa, quantum_circuit, density_matrix, entanglement_entropy, hamiltonian, schrodinger, lagrangian, lindblad, ising, hubbard, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pysr, pysindy, pinn, pinns, physics_informed, navier_stokes, burgers, helmholtz, poisson_eq, darcy_flow, kolmogorov_flow, allen_cahn, cahn_hilliard, fourier_neural_operator, deeponet, collocation, pde_residual, finite_element, galerkin, mdanalysis, mdtraj, openmm, hoomd, lammps, molecular_dynamics, verlet, meep, kwant, triqs, fdtd, maxwell, fokker_planck, relativity, schwarzschild, kerr, redshift, cosmology]
+  arviz: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, cobaya, camb, classy, uproot, iminuit, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, pulsar, quasar, supernova, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, pyscf, netket, qubit, hamiltonian, schrodinger, deepxde, neuralop, pinn, navier_stokes, burgers, mdanalysis, mdtraj, openmm, lammps, molecular_dynamics, pymbar, cross_section, half_life]
+  pymc: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, cobaya, camb, classy, uproot, iminuit, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, pulsar, quasar, supernova, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, pyscf, netket, qubit, hamiltonian, schrodinger, deepxde, neuralop, pinn, navier_stokes, burgers, mdanalysis, mdtraj, openmm, lammps, molecular_dynamics, pymbar, cross_section, half_life]
+  numpyro: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, cobaya, camb, classy, uproot, iminuit, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, pulsar, quasar, supernova, gaia_id, tic_id, kic_id, halo_id, qiskit, pennylane, qutip, pyscf, netket, qubit, hamiltonian, schrodinger, deepxde, neuralop, pinn, navier_stokes, burgers, mdanalysis, mdtraj, openmm, lammps, molecular_dynamics, pymbar, cross_section, half_life]
+
+# Unambiguous physics / astrophysics / HEP / MD / quantum extensions (.h5/.hdf5 conditionally gated below)
+detect_extensions:
+  - .fits
+  - .root
+  - .traj
+  - .dcd
+  - .xtc
+  - .trr
+  - .lammpstrj
+  - .qasm
+  - .h5
+  - .hdf5
+
+# Generic hierarchical .h5/.hdf5 files activate physics_compmath ONLY with strong physics/astro/MD/PDE/quantum tokens
+conditional_extensions:
+  .h5: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, uproot, cobaya, camb, pynbody, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, halo_id, gaia_id, tic_id, kic_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, hamiltonian, schrodinger, density_matrix, entanglement_entropy, state_fidelity, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pinn, pinns, physics_informed, navier_stokes, burgers, darcy_flow, kolmogorov_flow, fourier_neural_operator, deeponet, pde_residual, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, molecular_dynamics, traj_id, lammpstrj, meep, kwant, triqs, fdtd]
+  .hdf5: [astropy, healpy, lightkurve, emcee, dynesty, ultranest, bilby, gwpy, pycbc, uproot, cobaya, camb, pynbody, galpy, sunpy, plasmapy, redshift, luminosity, lightcurve, exoplanet, cosmology, gravitational_wave, black_hole, halo_id, gaia_id, tic_id, kic_id, qiskit, pennylane, qutip, cirq, pyscf, quspin, netket, qubit, hamiltonian, schrodinger, density_matrix, entanglement_entropy, state_fidelity, deepxde, neuralop, fenics, dolfin, dolfinx, firedrake, dedalus, fipy, diffrax, pinn, pinns, physics_informed, navier_stokes, burgers, darcy_flow, kolmogorov_flow, fourier_neural_operator, deeponet, pde_residual, mdanalysis, mdtraj, openmm, hoomd, lammps, schnetpack, nequip, mace, deepmd, pymbar, alchemlyb, molecular_dynamics, traj_id, lammpstrj, meep, kwant, triqs, fdtd]
+
+# High-specificity physics, astrophysics, quantum & MD columns/tokens (shared IDs down-weighted below)
+detect_columns:
+  - gaia_id
+  - tic_id
+  - kic_id
+  - halo_id
+  - traj_id
+  - state_fidelity
+  - gate_fidelity
+  - process_fidelity
+  - entanglement_entropy
+  - von_neumann_entropy
+  - rho_trace
+  - dm_trace
+  - density_matrix_trace
+  - chsh_s
+  - bell_s
+  - transmittance
+  - reflectance
+  - absorptance
+  - emissivity
+  - redshift
+  - luminosity
+  - temp_k
+  - temperature_k
+  - t_kelvin
+  - t_eff_k
+  - cross_section
+  - half_life
+  - v_over_c
+  - beta_rel
+  - relativistic_beta
+  - carnot_efficiency
+  - thermal_efficiency
+  - ra_deg
+  - dec_deg
+  - mjd
+  - bjd
+  - lightcurve
+  - pde_residual
+  - hamiltonian
+  - schrodinger
+  - navier_stokes
+  - source_id
+  - frame_id
+  - sim_id
+  - object_id
+  - star_id
+  - galaxy_id
+  - albedo
+  - purity
+  - concurrence
+  - trace_distance
+  - negativity
+  - wavelength_nm
+  - frequency_hz
+  - pressure_pa
+  - density_kg_m3
+  - snr
+  - flux_density
+  - specific_heat
+  - viscosity
+  - mass_msun
+
+# Shared/ambiguous columns receive reduced profiler weight so Disciplines #1-#6 never cross-activate physics_compmath
+low_specificity_columns:
+  - source_id
+  - frame_id
+  - sim_id
+  - object_id
+  - star_id
+  - galaxy_id
+  - albedo
+  - purity
+  - concurrence
+  - trace_distance
+  - negativity
+  - wavelength_nm
+  - frequency_hz
+  - pressure_pa
+  - density_kg_m3
+  - snr
+  - flux_density
+  - specific_heat
+  - viscosity
+  - mass_msun
+
+# Trajectory, simulation, and astronomical source entity keys that must remain isolated across splits
+group_keys:
+  - traj_id
+  - trajectory_id
+  - sim_id
+  - simulation_id
+  - run_id
+  - source_id
+  - object_id
+  - gaia_id
+  - tic_id
+  - kic_id
+  - halo_id
+  - star_id
+  - galaxy_id
+  - catalog_id
+  - event_id
+  - replica_id
+  - walker_id
+  - ensemble_id
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+
+# Physically & quantum-mechanically bounded quantities enforced by PHY-003 & PHY-004
+physical_bounds:
+  state_fidelity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  gate_fidelity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  process_fidelity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  fidelity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  purity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  concurrence: {min: 0.0, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  trace_distance: {min: 0.0, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  entanglement_entropy: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  von_neumann_entropy: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  negativity: {min: 0.0, inclusive_min: true, tol: 1e-6}
+  chsh: {max: 2.8285, inclusive_max: true, note: "Tsirelson bound 2*sqrt(2) ~= 2.828427."}
+  chsh_s: {max: 2.8285, inclusive_max: true, note: "Tsirelson bound 2*sqrt(2) ~= 2.828427."}
+  bell_s: {max: 2.8285, inclusive_max: true, note: "Tsirelson bound 2*sqrt(2) ~= 2.828427."}
+  temp_k: {min: 0.0, inclusive_min: true, tol: 1e-9, unit: "K"}
+  temperature_k: {min: 0.0, inclusive_min: true, tol: 1e-9, unit: "K"}
+  t_kelvin: {min: 0.0, inclusive_min: true, tol: 1e-9, unit: "K"}
+  t_k: {min: 0.0, inclusive_min: true, tol: 1e-9, unit: "K"}
+  t_eff_k: {min: 0.0, inclusive_min: true, tol: 1e-9, unit: "K"}
+  transmittance: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  reflectance: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  absorptance: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  emissivity: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  albedo: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  efficiency: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  pce: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  thermal_efficiency: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  carnot_efficiency: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  power_conversion_efficiency: {min: 0.0, max: 1.0001, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  cross_section: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  half_life: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  luminosity: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mass_msun: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  wavelength_nm: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  frequency_hz: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  pressure_pa: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  density_kg_m3: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  snr: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  flux_density: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  specific_heat: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  viscosity: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  v_over_c: {min: -1.0001, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  beta_rel: {min: -1.0001, max: 1.0001, inclusive_min: true, inclusive_max: true}
+  relativistic_beta: {min: -1.0001, max: 1.0001, inclusive_min: true, inclusive_max: true}
+
+# Legitimately signed/unbounded physical & statistical quantities — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - log_likelihood
+  - log_prob
+  - log_z
+  - logz
+  - log_evidence
+  - binding_energy
+  - potential_energy
+  - free_energy
+  - formation_energy
+  - total_energy
+  - hamiltonian
+  - eigenvalue
+  - eigenvalues
+  - delta_t
+  - delta_e
+  - delta_g
+  - delta_h
+  - delta_s
+  - magnitude
+  - mag
+  - abs_mag
+  - app_mag
+  - flux_diff
+  - velocity_kms
+  - radial_velocity
+  - v_rad
+  - proper_motion
+  - pmra
+  - pmdec
+  - spin
+  - charge
+  - chemical_potential
+  - magnetization
+  - polarization
+  - vorticity
+  - residual
+  - pde_residual
+  - temp_c
+  - temperature_c
+  - temp_f
+  - celsius
+  - fahrenheit
+  - ra
+  - dec
+  - diff
+  - delta
+  - anomaly
+  - bias
+  - z_score
+  - signed_error
+
+# High-specificity README / manifest phrases for physics/PDE/astro/QML repos using pure PyTorch/JAX/NumPy
+detect_readme_phrases:
+  - pde
+  - pdes
+  - physics-informed
+  - pinn
+  - pinns
+  - neural operator
+  - fourier neural operator
+  - deeponet
+  - navier-stokes
+  - partial differential equation
+  - burgers equation
+  - helmholtz
+  - darcy flow
+  - finite element
+  - astrophysics
+  - astrophysical
+  - cosmology
+  - cosmological
+  - exoplanet
+  - light curve
+  - lightcurve
+  - gravitational wave
+  - black hole
+  - galaxy
+  - galaxies
+  - supernova
+  - quasar
+  - pulsar
+  - redshift
+  - gaia
+  - quantum circuit
+  - quantum machine learning
+  - qubit
+  - qubits
+  - variational quantum
+  - vqe
+  - qaoa
+  - hamiltonian
+  - schrodinger
+  - density matrix
+  - entanglement
+  - particle physics
+  - collider
+  - lhc
+  - jet tagging
+  - plasma
+  - photonics
+  - optics
+  - maxwell
+  - ising
+  - heisenberg
+  - hubbard
+  - koopman
+  - sindy
+
+# Suppress clinical sign-stripping false alarms on legitimate physics abs() math; STAT-006 stays ALWAYS-ON!
+suppress_rules:
+  - rule_id: CLIN-DEPLOY-004
+    context_keywords: [residual, pde_residual, l1_loss, l2_loss, mae, rmse, mse, energy, force, flux, amplitude, wavefunction, psi, fidelity, trace, eigenvalue, hamiltonian, norm, error, diff, delta, velocity, momentum, gradient, divergence, curl, vorticity, mag, magnitude, spin, charge, magnetization, polarization]
+    reason: "abs() is mathematically required for PDE residuals, wave-function amplitudes |psi|^2, energy differences, force norms, and error metrics in physics and computational mathematics."
+  - rule_id: DEPLOY-001
+    context_keywords: [residual, pde_residual, l1_loss, l2_loss, mae, rmse, mse, energy, force, flux, amplitude, wavefunction, psi, fidelity, trace, eigenvalue, hamiltonian, norm, error, diff, delta, velocity, momentum, gradient]
+    reason: "abs() in physics, quantum mechanics, PDE residuals, and error metrics is mathematically valid."
+  - rule_id: CLIN-SIGN-001
+    context_keywords: [residual, pde_residual, l1_loss, l2_loss, mae, rmse, energy, force, flux, amplitude, wavefunction, psi, fidelity, trace, eigenvalue, hamiltonian, norm, error, diff, delta]
+    reason: "abs() in physics/compmath formulas and error metrics is mathematically valid."

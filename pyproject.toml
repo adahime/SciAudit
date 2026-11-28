@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sciaudit"
+version = "1.0.0b1"
+description = "Deterministic cross-discipline scientific ML & Source-Data static analyzer (Python stdlib + NumPy only)."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "Xingyu Zhang" },
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+]
+
+[project.urls]
+Homepage = "https://github.com/adahime/SciAudit"
+Repository = "https://github.com/adahime/SciAudit"
+"Empirical Archive" = "https://doi.org/10.5281/zenodo.24581040"
+"Flagship Advisory" = "https://doi.org/10.5281/zenodo.24617211"
+"Publisher Integration" = "https://github.com/adahime/SciAudit/blob/main/PUBLISHER_INTEGRATION.md"
+
+[project.scripts]
+sciaudit = "sciaudit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sciaudit*"]
+
+[tool.setuptools.package-data]
+"sciaudit.profiles" = ["*.yaml", "*.yml", "*.json"]
+"sciaudit.rules" = ["*.yaml", "*.yml"]

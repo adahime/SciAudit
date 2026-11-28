@@ -1,0 +1,126 @@
+# SciAudit v1.0 Built-in Declarative Scientific Physical & Mathematical Axiom Pack
+# Auto-loaded natively by sciaudit.engine via pure-stdlib sciaudit.core.rule_dsl (zero PyYAML).
+# External contributors can add new discipline rules in ~15 lines of YAML without writing Python!
+
+domain: core
+
+rule_builtin_photovoltaic_efficiency:
+  id: DSL-AXIOM-EFF
+  kind: tabular_bound
+  domain: materials_chem
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.96
+  title: "Impossible photovoltaic / faradaic / thermal efficiency exceeding physical bound"
+  message: "Column `{col}` in `{table}` reports efficiency {value:g} outside [0, 100]% at row {row}."
+  column_regex: "^(?:pce|power_?conversion_?efficiency|faradaic_?efficiency|quantum_?yield|plqy|eqe|iqe|carnot_?efficiency)$"
+  exclude_column_regex: "(?:delta|diff|change|gain|loss|std|sd|se|err|ratio|rel)"
+  bound_kind: range
+  min: 0.0
+  max: 100.5
+  tol: 1e-6
+  skip_scaled_tables: true
+
+rule_builtin_chsh_tsirelson:
+  id: DSL-AXIOM-CHSH
+  kind: tabular_bound
+  domain: physics_compmath
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.97
+  title: "Bell/CHSH parameter violates quantum Tsirelson bound 2*sqrt(2)"
+  message: "Column `{col}` in `{table}` reports |CHSH|={value:g} exceeding Tsirelson bound 2*sqrt(2) (~2.8284) at row {row}."
+  column_regex: "^(?:chsh|chsh_?s|bell_?s|chsh_?val(?:ue)?|chsh_?score|bell_?chsh|s_?chsh)$"
+  exclude_column_regex: "(?:delta|diff|std|sd|se|err|pr_?box|no_?signaling|algebraic)"
+  exclude_table_tokens_any:
+    - pr_box
+    - no_signaling
+    - nosignaling
+    - post_quantum
+    - superquantum
+    - algebraic_bound
+    - cglmp
+    - mermin
+  bound_kind: abs_max
+  max: 2.8285
+  tol: 0.0
+
+rule_builtin_density_matrix_trace:
+  id: DSL-AXIOM-DMTRACE
+  kind: tabular_bound
+  domain: physics_compmath
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.97
+  title: "Density matrix trace violates unit normalization Tr(rho) = 1"
+  message: "Column `{col}` in `{table}` reports Tr(rho)={value:g} != 1.0 at row {row}."
+  column_regex: "^(?:rho_?trace|dm_?trace|density_?matrix_?trace|tr_?rho|trace_?rho)$"
+  exclude_column_regex: "(?:delta|diff|err|std|sd|unnorm|subnorm|partial)"
+  exclude_table_tokens_any:
+    - unnorm
+    - subnorm
+    - post_select
+    - partial
+  bound_kind: target_value
+  target: 1.0
+  tol: 1e-3
+
+rule_builtin_nse_kge_upper:
+  id: DSL-AXIOM-HYDRO
+  kind: tabular_bound
+  domain: geo_env_ts
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.96
+  title: "Hydrological efficiency (NSE/KGE) exceeds theoretical upper bound 1.0"
+  message: "Column `{col}` in `{table}` reports impossible NSE/KGE={value:g} > 1.0 at row {row}."
+  column_regex: "^(?:(?:test|val|train|cv|mean|median|overall|hydro)_?)?(?:nse|nash_?sutcliffe|kge|kling_?gupta)(?:_?(?:test|val|train|score|mean))?$"
+  exclude_column_regex: "(?:delta|diff|change|gain|std|sd|se|err|pct|percent|rank|id|idx)"
+  bound_kind: range
+  max: 1.0001
+  tol: 0.0
+  skip_scaled_tables: true
+
+rule_builtin_ndvi_evi_bounds:
+  id: DSL-AXIOM-NDVI
+  kind: tabular_bound
+  domain: geo_env_ts
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.96
+  title: "Remote-sensing vegetation index (NDVI/EVI) outside physical [-1, 1] bound"
+  message: "Column `{col}` in `{table}` reports NDVI/EVI={value:g} outside [-1, 1] at row {row}."
+  column_regex: "^(?:(?:mean|median|max|min|pred|true|obs|sim)_?)?(?:ndvi|evi)(?:_?(?:mean|median|pred|true))?$"
+  exclude_column_regex: "(?:delta|diff|anom|change|trend|slope|std|sd|se|err|scaled|int16|dn|10000)"
+  bound_kind: range
+  min: -1.01
+  max: 1.01
+  tol: 0.0
+  skip_modis_int16: true
+  skip_scaled_tables: true
+
+rule_builtin_r2_substituent_safe:
+  id: DSL-AXIOM-R2
+  kind: tabular_bound
+  domain: materials_chem
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.95
+  title: "Determination coefficient R^2 exceeds mathematical upper bound 1.0"
+  message: "Column `{col}` in `{table}` reports impossible R^2={value:g} > 1.0 at row {row}."
+  column_regex: "^(?:(?:test|val|valid|train|cv|oof|mean|median|adj|adjusted|holdout|external|pred)_?)?(?:r2|r_?2|r_?squared|r2_?score)(?:_?(?:test|val|train|cv|score|mean))?$"
+  exclude_column_regex: "(?:delta|diff|change|gain|std|sd|se|err|pct|percent|rank|id|idx)"
+  exclude_if_sibling_headers_any:
+    - r1
+    - r3
+    - r4
+  bound_kind: range
+  max: 1.0001
+  tol: 0.0
+  skip_scaled_tables: true

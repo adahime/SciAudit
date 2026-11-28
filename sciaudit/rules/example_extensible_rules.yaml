@@ -1,0 +1,47 @@
+# SciAudit v1.0 Declarative Scientific Rule Pack — Example Extensible YAML Rules
+# Pure-stdlib YAML-subset format parsed by sciaudit.core.rule_dsl (zero PyYAML needed).
+# External contributors can pass custom packs via:
+#   python -m sciaudit scan <repo> --rules path/to/my_discipline_rules.yaml
+
+domain: custom
+
+# Example 1: Physical / Mathematical Tabular Hard-Bound Rule (DETERMINISTIC)
+rule_dsl_example_efficiency_bound:
+  id: DSL-PHYS-EFF
+  kind: tabular_bound
+  domain: custom
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.98
+  title: "Impossible photovoltaic / thermal efficiency exceeding physical limit"
+  message: "Column `{col}` in `{table}` reports efficiency {value:g} outside [0, 100]% at row {row}."
+  column_regex: "^(?:pce|power_conversion_efficiency|quantum_efficiency|carnot_efficiency)$"
+  exclude_column_regex: "(?:delta|diff|change|gain|loss|std|sd|se|err)"
+  bound_kind: range
+  min: 0.0
+  max: 100.0
+  tol: 0.01
+  skip_scaled_tables: true
+
+# Example 2: Declarative Source -> Sanitizer -> Sink Dataflow Rule (HIGH_CONFIDENCE)
+rule_dsl_example_presplit_norm:
+  id: DSL-PRE-NORM
+  kind: source_sink
+  domain: custom
+  severity: CRITICAL
+  priority: P0
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.90
+  title: "Declarative pre-split stateful scaling flows into split boundary"
+  message: "`{source}()` transforms `{var}` at line {src_line} before split sink `{sink}()` at line {sink_line}."
+  sources:
+    - fit_transform
+    - fit_resample
+  sanitizers:
+    - Pipeline
+    - make_pipeline
+  sinks:
+    - train_test_split
+    - cross_val_score
+    - cross_validate

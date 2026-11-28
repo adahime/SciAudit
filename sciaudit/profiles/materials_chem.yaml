@@ -1,0 +1,249 @@
+# SciAudit Declarative Domain Axiom Card: Materials Science & Cheminformatics ML
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: materials_chem
+display_name: "Materials Science & Cheminformatics ML"
+description: "Forensic integrity axioms for cheminformatics, molecular property prediction, QSAR/ADMET, catalysis, crystal/perovskite/polymer materials ML."
+domain_plugin: materials_chem
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Unambiguous domain libraries activating materials_chem
+detect_imports:
+  - rdkit
+  - pymatgen
+  - matminer
+  - ase
+  - deepchem
+  - chemprop
+  - mordred
+  - dscribe
+  - jarvis
+  - chgnet
+  - m3gnet
+  - mace
+  - cgcnn
+  - megnet
+  - alignn
+  - openbabel
+  - mol2vec
+  - torch_geometric
+  - pybel
+  - selfies
+  - datamol
+  - molfeat
+  - dgllife
+  - schnetpack
+  - mp_api
+  - spglib
+  - phonopy
+  - smact
+  - pyscf
+  - nequip
+  - ocpmodels
+  - fairchem
+  - pubchempy
+  - mendeleev
+  - cclib
+  - padelpy
+  - descriptastorus
+  - openmm
+  - mdtraj
+
+# General graph ML libraries activated only when paired with chem/materials context tokens
+conditional_imports:
+  torch_geometric: [smiles, canonical_smiles, isomeric_smiles, inchi, inchikey, molecule, molecular, atom, atoms, atomic, bond, bonds, crystal, lattice, cif, sdf, mol, mol2, xyz, poscar, vasp, dft, rdkit, pymatgen, matminer, ase, qm9, oc20, mp_id, material_id, band_gap, bandgap, formation_energy, e_above_hull, perovskite, polymer, catalyst, ligand, chem, chemical, chemistry, material, materials, ic50, pic50, logp, solubility, scaffold, murcko]
+  dgl: [smiles, canonical_smiles, inchi, molecule, molecular, atom, atoms, crystal, lattice, cif, sdf, rdkit, pymatgen, matminer, ase, qm9, mp_id, material_id, band_gap, formation_energy, perovskite, polymer, catalyst, ligand, ic50, pic50, logp, scaffold, murcko]
+
+# Domain-characteristic structure & molecular file extensions
+detect_extensions:
+  - .cif
+  - .sdf
+  - .mol
+  - .mol2
+  - .xyz
+  - .extxyz
+  - .poscar
+  - .contcar
+  - .vasp
+  - .smi
+  - .xsf
+
+# Characteristic tabular headers & code identifiers
+detect_columns:
+  - smiles
+  - canonical_smiles
+  - isomeric_smiles
+  - inchi
+  - inchikey
+  - formula
+  - pretty_formula
+  - reduced_formula
+  - composition
+  - material_id
+  - mp_id
+  - band_gap
+  - bandgap
+  - band_gap_ev
+  - formation_energy
+  - formation_energy_per_atom
+  - e_above_hull
+  - energy_above_hull
+  - logp
+  - clogp
+  - pic50
+  - ic50
+  - solubility
+  - murcko_scaffold
+  - cif_id
+  - structure_id
+  - polymer_id
+  - bulk_modulus
+  - shear_modulus
+  - space_group
+  - spacegroup
+  - homo_lumo_gap
+  - faradaic_efficiency
+  - power_conversion_efficiency
+  - adsorption_energy
+  - ionic_conductivity
+  - overpotential
+
+# Entity/polymorph/scaffold keys that must remain strictly isolated across train/val/test splits
+group_keys:
+  - smiles
+  - canonical_smiles
+  - isomeric_smiles
+  - inchi
+  - inchikey
+  - scaffold
+  - murcko_scaffold
+  - formula
+  - pretty_formula
+  - reduced_formula
+  - composition
+  - material_id
+  - mp_id
+  - cif_id
+  - structure_id
+  - polymer_id
+  - compound_id
+  - mol_id
+  - chemsys
+  - anonymous_formula
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+
+# Physically/mathematically bounded properties & metrics (strictly enforced by MAT-004)
+physical_bounds:
+  band_gap: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV", note: "Metallic systems have band_gap == 0; strictly negative values are unphysical."}
+  bandgap: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV"}
+  band_gap_ev: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV"}
+  e_gap: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV"}
+  optical_band_gap: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV"}
+  electronic_band_gap: {min: 0.0, inclusive_min: true, tol: 1e-6, unit: "eV"}
+  density: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "g/cm3"}
+  crystal_density: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "g/cm3"}
+  mass_density: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "g/cm3"}
+  density_g_cm3: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "g/cm3"}
+  volume: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "A3"}
+  cell_volume: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "A3"}
+  volume_per_atom: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "A3/atom"}
+  molecular_weight: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "Da"}
+  mol_wt: {min: 0.0, inclusive_min: false, tol: 1e-9, unit: "Da"}
+  efficiency: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  pce: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  power_conversion_efficiency: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  faradaic_efficiency: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  coulombic_efficiency: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  quantum_yield: {min: 0.0, max: 100.5, unit_max: 1.005, allow_percent: true, inclusive_min: true, inclusive_max: true}
+  r2: {max: 1.0001, inclusive_max: true}
+  r_squared: {max: 1.0001, inclusive_max: true}
+  r2_score: {max: 1.0001, inclusive_max: true}
+  mae: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  rmse: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mse: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  medae: {min: 0.0, inclusive_min: true, tol: 1e-9}
+  mape: {min: 0.0, inclusive_min: true, tol: 1e-9}
+
+# Legitimately signed (often negative) chemical/materials properties — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - formation_energy
+  - formation_energy_per_atom
+  - e_form
+  - ef
+  - delta_e
+  - delta_e_f
+  - delta_h
+  - delta_g
+  - deltag
+  - gibbs_free_energy
+  - free_energy
+  - adsorption_energy
+  - e_ads
+  - binding_energy
+  - cohesive_energy
+  - reaction_energy
+  - total_energy
+  - dft_energy
+  - energy
+  - energy_per_atom
+  - logp
+  - clogp
+  - xlogp
+  - alogp
+  - logs
+  - log_s
+  - log_solubility
+  - homo
+  - lumo
+  - e_homo
+  - e_lumo
+  - fermi_energy
+  - e_fermi
+  - enthalpy
+  - entropy
+  - seebeck
+  - seebeck_coefficient
+  - magmom
+  - magnetic_moment
+  - spin_density
+  - charge
+  - formal_charge
+  - partial_charge
+  - vbm
+  - cbm
+  - d_band_center
+  - band_center
+  - residual
+  - signed_error
+  - bias
+
+# Suppress false-alarm rules on legitimate physics/chemistry abs() math (MAE, energy diffs, residuals)
+suppress_rules:
+  - rule_id: CLIN-DEPLOY-004
+    reason: "abs() is physically required in MAE, L1 loss, energy-difference, formation-energy, force-norm, and residual formulas in materials science and chemistry."
+    context_keywords: [mae, mean_absolute_error, l1_loss, residual, delta_e, energy_diff, formation_energy, adsorption_energy, force, stress, dipole, error, diff, abs_err, band_gap]
+  - rule_id: DEPLOY-001
+    reason: "abs() is physically required in MAE, L1 loss, energy-difference, formation-energy, force-norm, and residual formulas in materials science and chemistry."
+    context_keywords: [mae, mean_absolute_error, l1_loss, residual, delta_e, energy_diff, formation_energy, adsorption_energy, force, stress, dipole, error, diff, abs_err, band_gap]
+  - rule_id: CLIN-SIGN-001
+    reason: "abs() in chemical/materials error metrics, energy differences, and residuals is mathematically valid."
+    context_keywords: [mae, residual, energy, formation_energy, delta_e, force, rmse, error, diff]

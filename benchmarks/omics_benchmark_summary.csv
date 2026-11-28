@@ -1,0 +1,6 @@
+module,n_cases,n_clean,n_faulty,TP,FP,TN,FN,sensitivity,specificity,precision,f1,median_runtime_ms,p95_runtime_ms,mean_runtime_ms,mild_sensitivity,moderate_sensitivity,severe_sensitivity
+OMICS-001,100,50,50,50,0,50,0,1.0,1.0,1.0,1.0,0.2718,2.0226,0.6344,1.0,1.0,1.0
+OMICS-002,100,50,50,50,0,50,0,1.0,1.0,1.0,1.0,0.2313,0.5498,0.2635,1.0,1.0,1.0
+OMICS-003,100,50,50,50,0,50,0,1.0,1.0,1.0,1.0,0.2249,0.4857,0.2573,1.0,1.0,1.0
+OMICS-004,100,50,50,50,0,50,0,1.0,1.0,1.0,1.0,0.3133,15.5859,2.1784,1.0,1.0,1.0
+OVERALL,400,200,200,200,0,200,0,1.0,1.0,1.0,1.0,0.2424,1.8966,0.8334,1.0,1.0,1.0

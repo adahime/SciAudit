@@ -1,0 +1,4 @@
+# Preserve exact archival bytes (matching CERN Zenodo doi:10.5281/zenodo.24617211 SHA256SUMS.txt)
+advisory-2026-11-28/* -text
+# Keep SHA256SUMS.txt itself LF-terminated so GNU sha256sum -c / macOS shasum -c work cleanly everywhere
+advisory-2026-11-28/SHA256SUMS.txt text eol=lf

@@ -1,0 +1,121 @@
+# SciAudit Declarative Domain Axiom Card: Clinical AI & Biostatistics
+name: clinical
+display_name: Clinical AI & Biostatistics
+description: Decoupled clinical domain profile preserving ClinAudit survival, DCA, risk-score, monotonicity, and sign-stripping forensic checks.
+
+detect_imports:
+  - lifelines
+  - sksurv
+  - scikit_survival
+  - pydicom
+  - nibabel
+  - monai
+  - SimpleITK
+  - medpy
+  - tableone
+  - dcurves
+  - rmda
+  - pROC
+  - survival
+  - survminer
+  - cmprsk
+  - rms
+
+detect_extensions:
+  - .dcm
+  - .nii
+  - .nii.gz
+  - .svs
+  - .edf
+
+detect_columns:
+  - patient_id
+  - exam_id
+  - mrn
+  - hospital_id
+  - cha2ds2_vasc
+  - meld
+  - sofa
+  - sofa_score
+  - apache_ii
+  - egfr
+  - creatinine
+  - albumin
+  - bilirubin
+  - troponin
+  - hba1c
+  - survival_time
+  - os_time
+  - os_months
+  - pfs_time
+  - readmission
+  - icd10
+  - net_benefit
+  - treat_all
+  - clinical_score
+  - risk_score
+  - lvef
+  - spo2
+  - gcs
+
+group_keys:
+  - patient_id
+  - subject_id
+  - exam_id
+  - mrn
+  - case_id
+  - donor_id
+  - hospital_id
+  - center_id
+  - site_id
+  - visit_id
+  - encounter_id
+  - admission_id
+
+ignore_dirs:
+  - tests
+  - test
+  - examples
+  - docs
+  - vendor
+  - vendored
+  - third_party
+
+suppress_rules:
+  - rule_id: gwas_microscopic_p
+    pattern: "gwas|ewas|eqtl|rsid|snp|gene_symbol|log2fc|deseq|pathway|gsea"
+    reason: Legitimate extreme p-values in large-scale GWAS and high-dimensional omics tables
+
+physical_bounds:
+  auc:
+    min: 0.0
+    max: 1.0
+  auroc:
+    min: 0.0
+    max: 1.0
+  auprc:
+    min: 0.0
+    max: 1.0
+  c_index:
+    min: 0.0
+    max: 1.0
+  sensitivity:
+    min: 0.0
+    max: 1.0
+  specificity:
+    min: 0.0
+    max: 1.0
+  brier:
+    min: 0.0
+    max: 1.0
+  survival_prob:
+    min: 0.0
+    max: 1.0
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+domain_plugin: clinical

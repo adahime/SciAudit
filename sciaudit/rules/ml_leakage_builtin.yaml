@@ -1,0 +1,153 @@
+# SciAudit v1.0 Built-in Declarative Multi-Language Static Pattern Pack
+# Auto-loaded natively by sciaudit.engine via sciaudit.core.rule_dsl.
+
+domain: core
+
+rule_builtin_matlab_eval_on_test:
+  id: DSL-MATLAB-TESTVAL
+  kind: lang_pattern
+  domain: ai_cv_nlp
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.95
+  title: "MATLAB trainingOptions uses test dataset directly as ValidationData"
+  message: "MATLAB `ValidationData` binds test split directly (`{match}`) at {location}."
+  languages:
+    - matlab
+  match_regex: "['\"]ValidationData['\"]\\s*,\\s*(?:X_?test|test_?(?:data|ds|imds|set|table|tbl)|imdsTest|dsTest)\\b"
+  when_file_regex: "\\b(?:trainingOptions|trainNetwork|trainnet)\\b"
+
+rule_builtin_stata_test_insample_leak:
+  id: DSL-STATA-INSAMPLE
+  kind: lang_pattern
+  domain: neuro_psych_econ
+  severity: HIGH
+  priority: P1
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.85
+  title: "Stata standardization / PCA fitted globally before sample split"
+  message: "Global Stata transform (`{match}`) runs before split boundary at {location}."
+  languages:
+    - stata
+  match_regex: "\\b(?:egen\\s+\\w+\\s*=\\s*std\\s*\\(|pca\\s+)"
+  when_file_regex: "\\b(?:train|test|holdout|crossfold|cvauroc)\\b"
+  unless_line_regex: "\\bif\\s+.*train"
+
+rule_builtin_r_order_in_cor:
+  id: CORE-STAT-004
+  kind: lang_pattern
+  domain: core
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.98
+  title: "R order() permutation indices passed into correlation instead of rank() or values"
+  message: "R `order()` returns permutation indices rather than data ranks/values; correlating ordered indices (`{match}`) at {location} produces invalid correlation estimates."
+  languages:
+    - r
+  match_regex: "\\bcor(?:\\.test)?\\s*\\([^)]*(?:\\border\\s*\\(|\\bord\\.[A-Za-z0-9_.]+\\s*,\\s*ord\\.[A-Za-z0-9_.]+)"
+  when_file_regex: "\\border\\s*\\("
+
+rule_builtin_r_seed_fishing_loop:
+  id: OMICS-004
+  kind: lang_pattern
+  domain: core
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.96
+  title: "Random seed search loop (split/seed fishing) in R validation workflow"
+  message: "Random-seed sweep loop (`{match}`) combined with `set.seed()` in the same script at {location} indicates post-hoc seed selection across validation splits."
+  languages:
+    - r
+  match_regex: "\\bfor\\s*\\(\\s*[A-Za-z0-9_.]+\\s+in\\s+runif\\s*\\("
+  when_file_regex: "\\bset\\.seed\\s*\\("
+
+rule_builtin_r_exp_log_se:
+  id: CORE-STAT-005
+  kind: lang_pattern
+  domain: core
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.97
+  title: "Log-space standard error or RMSE exponentiated directly (exp(se) != delta-method SE)"
+  message: "Directly exponentiating a log-space standard error or RMSE (`{match}`) at {location} violates error-propagation rules (evaluating to >=1 even at zero error/uncertainty)."
+  languages:
+    - r
+  match_regex: "\\b(?:se|rmse)\\s*(?:<-|=)\\s*exp\\s*\\(\\s*(?:[A-Za-z0-9_.$]*\\bse\\b|sqrt\\s*\\(\\s*mean\\s*\\()"
+
+rule_builtin_r_sd_const_shift:
+  id: CORE-STAT-005
+  kind: lang_pattern
+  domain: core
+  severity: CRITICAL
+  priority: P0
+  certainty: DETERMINISTIC
+  confidence: 0.96
+  title: "Constant/equilibrium term subtracted directly from a standard deviation (violates SD(X-c)=SD(X))"
+  message: "Subtracting a location/equilibrium offset directly from an `*_sd` variable (`{match}`) at {location} violates shift-invariance of standard deviations."
+  languages:
+    - r
+  match_regex: "\\b([A-Za-z0-9_.]+_sd)\\s*(?:<-|=)\\s*\\1\\s*-\\s*[A-Za-z_][A-Za-z0-9_.]*\\s*\\("
+
+rule_builtin_r_supervised_combat:
+  id: OMICS-002
+  kind: lang_pattern
+  domain: core
+  severity: HIGH
+  priority: P1
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.88
+  title: "Supervised ComBat batch correction passing outcome design matrix before downstream analysis"
+  message: "Supervised `ComBat()` with a non-null outcome covariate (`{match}`) at {location} injects outcome signal into batch-adjusted features prior to downstream modeling/testing (Nygaard et al. 2016)."
+  languages:
+    - r
+  match_regex: "\\bComBat\\s*\\([^)]*\\bmod\\s*=\\s*model\\.matrix\\s*\\(\\s*~\\s*(?!1\\s*[\\),])[A-Za-z_][A-Za-z0-9_.]*"
+
+rule_builtin_matlab_train_test_concat_rescale:
+  id: CORE-TAINT-001
+  kind: lang_pattern
+  domain: core
+  severity: HIGH
+  priority: P1
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.90
+  title: "MATLAB train and test matrices concatenated jointly before rescaling/normalization"
+  message: "Joint train+test matrix concatenation (`{match}`) in a script applying `rescale`/`normalize`/`zscore` at {location} leaks test distribution statistics into training features."
+  languages:
+    - matlab
+  match_regex: "\\[[^\\]]*(?:\\b(?:train\\w*|tr_\\w+)\\b[^\\]]*[;,][^\\]]*\\b(?:test\\w*|te_\\w+)\\b|\\b(?:test\\w*|te_\\w+)\\b[^\\]]*[;,][^\\]]*\\b(?:train\\w*|tr_\\w+)\\b)[^\\]]*\\]"
+  when_file_regex: "\\b(?:rescale|normalize|zscore|mapminmax)\\s*\\("
+
+rule_builtin_py_concat_train_test_scale:
+  id: CORE-TAINT-001
+  kind: lang_pattern
+  domain: core
+  severity: HIGH
+  priority: P1
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.90
+  title: "Train and test tables concatenated jointly before computing global scaling statistics"
+  message: "Concatenating train and test splits (`{match}`) before computing global normalization statistics at {location} leaks test-set scale into training."
+  languages:
+    - python
+  match_regex: "\\bpd\\.concat\\s*\\(\\s*\\[[^\\]]*(?:\\b(?:test_\\w+|X_test|df_test)\\b[^\\]]*,\\s*[^\\]]*\\b(?:train_\\w+|X_train|df_train)\\b|\\b(?:train_\\w+|X_train|df_train)\\b[^\\]]*,\\s*[^\\]]*\\b(?:test_\\w+|X_test|df_test)\\b)"
+  when_file_regex: "(?:\\bmax\\s*\\(|\\.max\\s*\\(|\\.mean\\s*\\(|\\.std\\s*\\(|\\.fit_transform\\s*\\()"
+
+rule_builtin_py_combined_scaler_before_loc_split:
+  id: CORE-TAINT-001
+  kind: lang_pattern
+  domain: core
+  severity: HIGH
+  priority: P1
+  certainty: HIGH_CONFIDENCE
+  confidence: 0.88
+  title: "Feature scaler fitted on combined full dataset before index-based train/test slicing"
+  message: "Fitting a stateful scaler on a combined dataset (`{match}`) before `.loc`/`.iloc` train/test slicing at {location} leaks test statistics into training features."
+  languages:
+    - python
+  match_regex: "\\b(?:StandardScaler|MinMaxScaler|RobustScaler|MaxAbsScaler)\\s*\\([^)]*\\)\\s*\\.fit_transform\\s*\\(\\s*(?:combined|full|all|merged|whole)_[A-Za-z0-9_]*"
+  when_file_regex: "\\.(?:loc|iloc)\\s*\\["
+  unless_file_regex: "\\b(?:Pipeline|make_pipeline)\\b"

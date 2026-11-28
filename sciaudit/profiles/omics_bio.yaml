@@ -1,0 +1,220 @@
+# SciAudit Declarative Domain Axiom Card: Multi-Omics, Single-Cell & Bioinformatics ML
+# Pure-stdlib YAML-subset format parsed by sciaudit.profiles.loader
+
+name: omics_bio
+display_name: "Multi-Omics, Single-Cell & Bioinformatics ML"
+description: "Forensic integrity axioms for single-cell RNA-seq, bulk multi-omics, GWAS/EWAS, proteomics, metagenomics, and biological sequence ML (Python & R)."
+domain_plugin: omics_bio
+
+enabled_primitives:
+  - taint_ast
+  - leakage
+  - statcheck
+  - contract
+
+# Unambiguous Python & R bioinformatics/omics libraries (plus conditionally gated glmnet)
+detect_imports:
+  - scanpy
+  - anndata
+  - scvi
+  - squidpy
+  - muon
+  - harmonypy
+  - pydeseq2
+  - gseapy
+  - gprofiler
+  - decoupler
+  - cellrank
+  - scvelo
+  - Bio
+  - biotite
+  - esm
+  - fair-esm
+  - fair_esm
+  - pysam
+  - cyvcf2
+  - hail
+  - pycombat
+  - inmoose
+  - mygene
+  - celltypist
+  - scanorama
+  - bbknn
+  - Seurat
+  - SingleCellExperiment
+  - DESeq2
+  - edgeR
+  - limma
+  - sva
+  - harmony
+  - monocle3
+  - Biobase
+  - SummarizedExperiment
+  - WGCNA
+  - clusterProfiler
+  - fgsea
+  - scran
+  - scater
+  - sctransform
+  - Biostrings
+  - seqinr
+  - minfi
+  - ChAMP
+  - methylKit
+  - biomaRt
+  - tximport
+  - MAST
+  - slingshot
+  - batchelor
+  - SingleR
+  - scPred
+  - glmnet
+
+# General ML/stats libraries activated ONLY when paired with omics/bioinformatics context tokens
+conditional_imports:
+  glmnet: [gene, genes, gene_id, gene_symbol, ensembl, ensembl_id, ensg, log2fc, log2foldchange, logfc, padj, deg, degs, deseq, deseq2, edger, limma, seurat, scanpy, anndata, scrna, snrna, rnaseq, rna_seq, transcript, transcriptome, expression, expr, counts, tpm, fpkm, rpkm, tcga, tcga_id, cpg, methylation, proteomics, metabolomics, omics, multiomics, pathway, gsea, wgcna, sva, combat, microarray, probe, snp, rsid, gwas, ewas, peptide, protein_seq, aa_seq, cdr3, fasta, vcf, h5ad, biobase, summarizedexperiment, singlecellexperiment, orig_ident, barcode, cell_type]
+  caret: [gene, genes, gene_id, gene_symbol, ensembl, ensembl_id, ensg, log2fc, log2foldchange, padj, deg, degs, deseq, deseq2, edger, limma, seurat, scanpy, anndata, scrna, snrna, rnaseq, rna_seq, transcriptome, expression, counts, tpm, fpkm, tcga, tcga_id, cpg, methylation, proteomics, metabolomics, omics, multiomics, wgcna, sva, combat, microarray, snp, rsid, gwas, ewas, peptide, protein_seq, aa_seq, cdr3, fasta, vcf, h5ad, biobase, summarizedexperiment, singlecellexperiment, orig_ident, barcode, cell_type]
+  rsample: [gene, genes, gene_id, gene_symbol, ensembl, ensembl_id, ensg, log2fc, log2foldchange, padj, deg, degs, deseq, deseq2, edger, limma, seurat, scanpy, anndata, scrna, snrna, rnaseq, rna_seq, transcriptome, expression, counts, tcga, tcga_id, cpg, methylation, proteomics, metabolomics, omics, multiomics, wgcna, sva, combat, snp, rsid, gwas, ewas, peptide, protein_seq, aa_seq, cdr3, fasta, vcf, h5ad, biobase, summarizedexperiment, singlecellexperiment, orig_ident, barcode, cell_type]
+
+# Characteristic bioinformatics & sequencing file extensions (.rds conditionally gated below)
+detect_extensions:
+  - .h5ad
+  - .loom
+  - .mtx
+  - .fastq
+  - .fasta
+  - .fa
+  - .fna
+  - .faa
+  - .vcf
+  - .bed
+  - .gtf
+  - .gff
+  - .rds
+
+# Generic R serialized .rds files only activate omics_bio when omics keywords are present
+conditional_extensions:
+  .rds: [seurat, sce, singlecellexperiment, summarizedexperiment, deseq, deseq2, edger, limma, sva, combat, harmony, monocle, monocle3, wgcna, biobase, scrna, snrna, rnaseq, rna_seq, omics, multiomics, transcript, expression, counts, gene, genes, ensembl, ensg, log2fc, log2foldchange, padj, orig_ident, cell_type, barcode, tcga, cpg, methylation, proteomics, metabolomics, gwas, ewas, snp, rsid, peptide, protein_seq, cdr3, biostrings, clusterprofiler, fgsea, scran, scater, sctransform, singler, scpred]
+
+# Characteristic tabular headers & code identifiers
+detect_columns:
+  - gene
+  - gene_id
+  - gene_symbol
+  - ensembl_id
+  - ensg
+  - log2foldchange
+  - log2fc
+  - padj
+  - fdr
+  - donor_id
+  - cell_id
+  - barcode
+  - cell_type
+  - orig.ident
+  - sample_id
+  - patient_id
+  - tcga_id
+  - sequence
+  - aa_seq
+  - protein_seq
+  - peptide
+  - cdr3
+  - uniprot
+  - snp
+  - rsid
+  - cpg
+
+# Ambiguous/shared columns get reduced profiler weight so pure clinical or general ML repos never cross-activate omics_bio
+low_specificity_columns:
+  - patient_id
+  - sample_id
+  - donor_id
+  - fdr
+  - sequence
+
+# Biological donor/sample/sequence group keys that must remain isolated across train/val/test splits
+group_keys:
+  - donor_id
+  - donor
+  - patient_id
+  - patient
+  - subject_id
+  - subject
+  - sample_id
+  - sample
+  - orig.ident
+  - orig_ident
+  - individual_id
+  - individual
+  - mouse_id
+  - animal_id
+  - tcga_id
+  - case_id
+  - sequence
+  - aa_seq
+  - protein_seq
+  - peptide
+  - cdr3
+  - uniprot_id
+  - cluster_id
+  - cdhit_cluster
+  - mmseqs_cluster
+  - dna_seq
+  - rna_seq
+
+ignore_dirs:
+  - tests
+  - test
+  - testing
+  - examples
+  - example
+  - docs
+  - doc
+  - tutorials
+  - tutorial
+  - vendor
+  - vendored
+  - third_party
+  - external_libs
+
+# Legitimately signed (positive or negative) omics effect-size / embedding columns — NEVER flag as negative violations!
+signed_unbounded_columns:
+  - log2fc
+  - log2foldchange
+  - logfc
+  - lfc
+  - avg_log2fc
+  - zscore
+  - z_score
+  - nes
+  - es
+  - beta
+  - effect_size
+  - stat
+  - t_stat
+  - wald
+  - diff
+  - delta_beta
+  - m_value
+  - pca
+  - umap
+  - tsne
+
+# Suppress domain-expected statistical patterns (STAT-006 hard domain invariants remain ALWAYS-ON)
+suppress_rules:
+  - rule_id: gwas_microscopic_p
+    pattern: "gwas|ewas|eqtl|pqtl|mqtl|rsid|snp|cpg|gene|gene_id|gene_symbol|ensembl|ensg|log2fc|log2foldchange|logfc|padj|deseq|edger|limma|seurat|scanpy|pathway|gsea|deg|volcano|marker|cluster|transcript|methyl|proteom"
+    reason: "Legitimate extreme p-values (p < 1e-8) in high-dimensional GWAS, EWAS, eQTL, DEG, and single-cell omics tables."
+  - rule_id: high_dim_p_values
+    pattern: "gwas|ewas|eqtl|rsid|snp|cpg|gene|log2fc|log2foldchange|padj|deseq|edger|limma|deg|pathway|gsea"
+    reason: "Legitimate extreme p-values in genome-wide, transcriptome-wide, and epigenome-wide association tables."
+  - rule_id: CLIN-DEPLOY-004
+    context_keywords: [log2fc, log2foldchange, logfc, lfc, avg_log2fc, deg, deseq, edger, limma, volcano, lasso, glmnet, elasticnet, ridge, gene, genes, transcript, fold_change, pathway, gsea, enrich, ranking, importance, top_genes, marker, delta_beta, cpg, methyl, gwas, ewas, snp, m_value, nes, zscore, simulated_beta, beta, coef, anml]
+    reason: "abs(log2FC), abs(beta), and abs(coef) in DEG volcano filtering, LASSO/glmnet feature ranking, and omics summaries are mathematically valid."
+  - rule_id: DEPLOY-001
+    context_keywords: [log2fc, log2foldchange, logfc, lfc, avg_log2fc, deg, deseq, edger, limma, volcano, lasso, glmnet, gene, fold_change, delta_beta, cpg, gwas, ewas]
+    reason: "abs(log2FC) and abs(coef) in DEG/LASSO/volcano analysis are valid."
+  - rule_id: CLIN-SIGN-001
+    context_keywords: [log2fc, log2foldchange, logfc, lfc, deg, volcano, lasso, glmnet, gene, fold_change, delta_beta, nes, zscore]
+    reason: "abs(log2FC) and abs(coef) in DEG/LASSO/volcano analysis are valid."
