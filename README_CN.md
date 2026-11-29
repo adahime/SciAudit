@@ -2,6 +2,12 @@
 
 [English](README.md) | **简体中文**
 
+> [!IMPORTANT]
+> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`——PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库：
+> ```bash
+> pip install "git+https://github.com/adahime/SciAudit.git"
+> ```
+
 **面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎——完全基于 Python 标准库与 NumPy 构建。**
 
 > **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
@@ -40,6 +46,10 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ### 1. 安装
 ```bash
+# 方式 1：直接从 GitHub 一行安装（请勿执行 `pip install sciaudit`，那是 PyPI 上的无关同名包）
+pip install "git+https://github.com/adahime/SciAudit.git"
+
+# 方式 2：克隆到本地可编辑安装（推荐，同时包含内置的 advisory/ 公报与 tests/ 单元测试）
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .

@@ -2,6 +2,12 @@
 
 **English** | [简体中文](README_CN.md)
 
+> [!IMPORTANT]
+> **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit` — the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent, multi-language (`Python`, `R`, `MATLAB`, `Stata`, and `.xlsx`/`.csv` Source Data) analyzer with no affiliation to that package. Install this project directly from GitHub:
+> ```bash
+> pip install "git+https://github.com/adahime/SciAudit.git"
+> ```
+
 **Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
 
 > **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
@@ -40,6 +46,10 @@ Requires **Python 3.10+** and **NumPy >= 1.24** only. No GPU, no API keys, and n
 
 ### 1. Install
 ```bash
+# Option 1: Direct one-line install from GitHub (do NOT use `pip install sciaudit`, which is an unrelated PyPI package)
+pip install "git+https://github.com/adahime/SciAudit.git"
+
+# Option 2: Local editable install (recommended if you also want the bundled advisory/ and tests/ files)
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .
