@@ -2,15 +2,15 @@
 
 [English](README.md) | **简体中文**
 
+**面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎——完全基于 Python 标准库与 NumPy 构建。**
+
+> **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
+
 > [!IMPORTANT]
 > **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`——PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库：
 > ```bash
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
-
-**面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎——完全基于 Python 标准库与 NumPy 构建。**
-
-> **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
 
 SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R、R Markdown、Jupyter Notebook、MATLAB、Stata 以及多工作表 Excel/CSV 源数据文件，在同行评审开始前揪出可复现的机械性缺陷：划分前全局归一化/SMOTE 泄露、拿测试集早停或调参、漏掉患者/空间站点/分子骨架分组隔离、`order()` 误代 `rank()` 等指标替换错误，以及违背数学或物理定律的统计量与置信区间越界。
 

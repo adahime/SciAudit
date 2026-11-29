@@ -2,15 +2,15 @@
 
 **English** | [简体中文](README_CN.md)
 
+**Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
+
+> **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
+
 > [!IMPORTANT]
 > **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit` — the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent, multi-language (`Python`, `R`, `MATLAB`, `Stata`, and `.xlsx`/`.csv` Source Data) analyzer with no affiliation to that package. Install this project directly from GitHub:
 > ```bash
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
-
-**Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
-
-> **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
 
 SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and multi-sheet Excel/CSV Source Data workbooks to detect verifiable mechanical defects — pre-split scaling/SMOTE leakage, test-set early stopping or hyperparameter selection, missing patient/spatial/scaffold grouping keys, rank-vs-index substitutions, and impossible statistical or confidence-interval bounds — before peer review begins.
 
