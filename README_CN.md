@@ -59,11 +59,14 @@ pip install "git+https://github.com/adahime/SciAudit.git"
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .
+
+# 可选：若系统未安装 `pdftotext` 且需要直接扫描 `.pdf` 论文/附录，可附加安装纯 Python PDF 解析后端
+pip install -e ".[pdf]"
 ```
 *(安装后直接输入 `sciaudit ...` 或 `python -m sciaudit ...` 均可；下方示例统一使用 `python -m sciaudit`，在 Windows、macOS 和 Linux 下都不挑 PATH 环境变量。)*
 
-### 2. 扫描待审论文仓库、单个脚本或源数据附表
-将目标路径指向**待核验的论文代码目录（如 `../paper-repo`）、单个 `.py`/`.R`/`.Rmd`/`.ipynb` 分析脚本，或出版商附带的 `.xlsx`/`.csv`/`.tsv` Source Data 文件**：
+### 2. 扫描待审论文仓库、单个脚本、源数据附表或论文文档
+将目标路径指向**待核验的论文代码目录（如 `../paper-repo`）、单个 `.py`/`.R`/`.Rmd`/`.ipynb` 脚本、`.xlsx`/`.csv`/`.tsv` 源数据附表，或 `.xml`/`.nxml`/`.docx`/`.html`/`.pdf` 论文正文与静态附录（内置 `DOC-STAT-001`–`005` 表面统计公理核查）**：
 
 ```bash
 # 首次快速体检：快筛模式（仅输出高确定性 P0 红灯告警）
@@ -72,15 +75,16 @@ python -m sciaudit scan ../paper-repo --mode fast-gate
 # 投稿前自查 / 审稿细核：标准全召回模式 + 导出完整结构化 JSON 报告
 python -m sciaudit scan ../paper-repo --mode standard --out report.json
 
-# 论文未开源代码？直接传入出版商托管的 Excel 或 CSV 源数据附表即可核验（省略 scan 直接传路径也可）
+# 论文未开源代码？直接传入出版商托管的 Excel/CSV 附表，或 JATS XML / DOCX / PDF 论文文档即可核验
 python -m sciaudit scan ../Source_Data_Fig2.xlsx
+python -m sciaudit scan ../manuscript_or_supplement.xml --mode fast-gate
 ```
 
-> **小贴士：** 请将扫描路径指向**待核验的论文仓库、分析脚本或数据表**（例如 `../paper-repo`），无需指向当前 `SciAudit` 工具目录本身。
+> **小贴士：** 请将扫描路径指向**待核验的论文仓库、分析脚本、数据表或论文文档**（例如 `../paper-repo`），无需指向当前 `SciAudit` 工具目录本身。
 
 ### 3. 手头暂时没有论文仓库？直接复制下面两条试手
 ```bash
-# 方式 A：运行内置的 141 项单元测试，验证本地安装无误
+# 方式 A：运行内置的 145 项单元测试，验证本地安装无误
 python -m unittest discover -s tests
 
 # 方式 B：拉取公开基准案例（Science 2020, CNS-01）到并列目录实战体验

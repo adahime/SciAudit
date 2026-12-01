@@ -91,6 +91,11 @@ _HIGH_CONFIDENCE_RULE_IDS: frozenset[str] = frozenset(
         "PHY-003",
         "CLIN-EVAL-001",
         "CLIN-DEPLOY-004",
+        "DOC-STAT-001",
+        "DOC-STAT-002",
+        "DOC-STAT-003",
+        "DOC-STAT-004",
+        "DOC-STAT-005",
     }
 )
 
@@ -101,6 +106,10 @@ _DETERMINISTIC_RULE_IDS: frozenset[str] = frozenset(
         "CORE-STAT-001",
         "CORE-STAT-003",
         "CONTRACT-VIOLATION",
+        "DOC-STAT-001",
+        "DOC-STAT-002",
+        "DOC-STAT-004",
+        "DOC-STAT-005",
     }
 )
 _DETERMINISTIC_P0_CODE_RULES: frozenset[str] = frozenset(
@@ -707,5 +716,10 @@ def audit_directory(
         report.contract_verification = c_summary
         report.module_runtimes_ms["contract"] = (time.perf_counter() - t0) * 1000.0
         report.total_runtime_ms = (time.perf_counter() - t_start) * 1000.0
+
+    # --- Native Document & Static-Appendix Surface Statistical Axioms (PDF/XML/DOCX/HTML) ---
+    from .domains.doc_axioms import enrich_report_with_doc_axioms
+
+    enrich_report_with_doc_axioms(report, profiles_arg=profiles, mode=norm_mode)
 
     return report

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Sequence
@@ -174,7 +175,12 @@ _UNCLE_SAM_ASCII = (
 
 
 def _select_uncle_sam_banner() -> str:
-    """Return high-detail Braille engraving when stdout can encode it, else 7-bit ASCII."""
+    """Return high-detail Braille engraving when terminal renders it reliably, else 7-bit ASCII."""
+    # Classic Windows conhost PowerShell/cmd defaults to fonts lacking Braille glyphs (U+2800..U+28FF),
+    # rendering tofu boxes even when Python stdout uses UTF-8. Use crisp 7-bit ASCII unless running
+    # inside modern Windows Terminal (`WT_SESSION`) or an IDE terminal (`TERM_PROGRAM`).
+    if sys.platform == "win32" and not (os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM")):
+        return _UNCLE_SAM_ASCII
     enc = getattr(sys.stdout, "encoding", None)
     if enc:
         try:
@@ -252,9 +258,9 @@ def _format_text_summary(report_dict: dict) -> str:
 
     if s.get("files_scanned", 0) == 0:
         lines.append("")
-        lines.append("[WARNING] No supported files were scanned (0 code/table files matched).")
-        lines.append("          Supported formats: .py, .ipynb, .R, .Rmd, .m, .do, .js, .ts, .xlsx, .csv, .tsv")
-        lines.append("          Unsupported formats (e.g. .pdf, .docx, legacy .xls) are skipped — convert .xls to .xlsx or point to the paper's code/Source Data folder.")
+        lines.append("[WARNING] No supported files were scanned (0 code/table/document files matched).")
+        lines.append("          Supported formats: .py, .ipynb, .R, .Rmd, .m, .do, .js, .ts, .xlsx, .csv, .tsv, .pdf, .xml, .nxml, .jats, .docx, .html")
+        lines.append("          Unsupported formats (e.g. legacy 97-2003 .xls, .pptx, binary images) are skipped — convert .xls to .xlsx or point to the paper's code/Source Data/manuscript folder.")
 
     alerts = report_dict.get("alerts", [])
     if alerts:

@@ -16,6 +16,12 @@ dependencies = [
     "numpy>=1.24",
 ]
 
+[project.optional-dependencies]
+pdf = [
+    "pdfplumber>=0.10",
+    "pypdf>=4.0",
+]
+
 [project.urls]
 Homepage = "https://github.com/adahime/SciAudit"
 Repository = "https://github.com/adahime/SciAudit"

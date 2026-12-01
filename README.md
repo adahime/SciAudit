@@ -59,11 +59,14 @@ pip install "git+https://github.com/adahime/SciAudit.git"
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .
+
+# Optional: add pure-Python PDF extraction backends (`pdfplumber` + `pypdf`) if `pdftotext` is not installed
+pip install -e ".[pdf]"
 ```
 *(After install, you can invoke either `sciaudit ...` or `python -m sciaudit ...` — the examples below use `python -m sciaudit` so they run identically on Windows, macOS, and Linux regardless of PATH settings.)*
 
-### 2. Scan a paper repository, a single script, or a Source Data spreadsheet
-Point SciAudit at **the manuscript's code folder (e.g. `../paper-repo`), an individual `.py`/`.R`/`.Rmd`/`.ipynb` script, or a publisher-hosted `.xlsx`/`.csv`/`.tsv` Source Data file**:
+### 2. Scan a paper repository, script, Source Data workbook, or manuscript document
+Point SciAudit at **a manuscript's code folder (e.g. `../paper-repo`), an individual `.py`/`.R`/`.Rmd`/`.ipynb` script, a `.xlsx`/`.csv`/`.tsv` Source Data table, or a `.xml`/`.nxml`/`.docx`/`.html`/`.pdf` manuscript & static supplement (`DOC-STAT-001`–`005`)**:
 
 ```bash
 # Recommended first check: Editorial Fast-Gate mode (high-certainty P0 alerts only)
@@ -72,15 +75,16 @@ python -m sciaudit scan ../paper-repo --mode fast-gate
 # Deeper author/reviewer check: full recall + save structured JSON report
 python -m sciaudit scan ../paper-repo --mode standard --out report.json
 
-# Closed-code paper? Pass a supplementary Excel or CSV workbook directly (shorthand without `scan` also works!)
+# Closed-code paper? Pass a supplementary Excel/CSV table or JATS XML / DOCX / PDF directly!
 python -m sciaudit scan ../Source_Data_Fig2.xlsx
+python -m sciaudit scan ../manuscript_or_supplement.xml --mode fast-gate
 ```
 
-> **Tip:** Point the target path at the **research manuscript's** repository, script, or data table (such as `../paper-repo`) rather than the `SciAudit` tool directory itself.
+> **Tip:** Point the target path at the **research manuscript's** repository, script, data table, or document (such as `../paper-repo`) rather than the `SciAudit` tool directory itself.
 
 ### 3. Don't have a paper repo handy? Try these two commands right now
 ```bash
-# Option A: Run all 141 built-in unit tests to verify your local setup
+# Option A: Run all 145 built-in unit tests to verify your local setup
 python -m unittest discover -s tests
 
 # Option B: Clone an open flagship benchmark (Science 2020, CNS-01) into a sibling folder and audit it

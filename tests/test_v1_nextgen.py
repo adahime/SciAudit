@@ -666,14 +666,23 @@ class TestV1NextGenArchitecture(unittest.TestCase):
             self.assertIn("Parse warnings", out_buf.getvalue())
             self.assertIn("[PARSE_ERROR]", out_buf.getvalue())
 
-            # 4. Unsupported .pdf single file -> displays unsupported format warning AND exits 1
-            pdf_f = root / "paper.pdf"
-            pdf_f.write_bytes(b"%PDF-1.4 fake")
+            # 4. Unsupported legacy .xls single file -> displays unsupported format warning AND exits 1
+            xls_f = root / "legacy_table.xls"
+            xls_f.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1FAKE_BIFF8")
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc_xls = cli_main(["scan", str(xls_f)])
+            self.assertEqual(rc_xls, 1)
+            self.assertIn("No supported files were scanned", out_buf.getvalue())
+
+            # 4b. Corrupt .pdf single file -> fails cleanly via doc_axioms parse_errors AND exits 1
+            pdf_f = root / "corrupt.pdf"
+            pdf_f.write_bytes(b"%PDF-1.4 truncated_not_a_real_pdf")
             out_buf, err_buf = io.StringIO(), io.StringIO()
             with redirect_stdout(out_buf), redirect_stderr(err_buf):
                 rc_pdf = cli_main(["scan", str(pdf_f)])
             self.assertEqual(rc_pdf, 1)
-            self.assertIn("No supported files were scanned", out_buf.getvalue())
+            self.assertIn("Parse warnings", out_buf.getvalue())
 
             # 5. Friendly 1-line errors (no Traceback!) for missing path, typo profile, bad contract, missing --rules
             for bad_argv in (

@@ -447,6 +447,24 @@ def default_general_ml_profile() -> ProfileSpec:
     )
 
 
+def default_doc_axioms_profile() -> ProfileSpec:
+    """Built-in profile for static PDF / JATS XML / DOCX / HTML manuscript statistical axioms."""
+    return ProfileSpec(
+        name="doc_axioms",
+        display_name="Manuscript & Static Appendix Surface Statistical Axioms",
+        detect_imports=[],
+        detect_extensions=[],
+        detect_columns=[],
+        group_keys=[],
+        ignore_dirs=["tests", "test", "vendor", "vendored", "third_party"],
+        suppress_rules=[],
+        physical_bounds={},
+        enabled_primitives=["taint_ast", "leakage", "statcheck", "contract"],
+        domain_plugin="doc_axioms",
+        description="Syntax-locked CI order/containment, bounded [0,1] metrics, log-scale ratio symmetry, and integer proportion arithmetic across PDFs, JATS XMLs, DOCX, and HTML supplements.",
+    )
+
+
 def discover_builtin_profiles(
     extra_dirs: Sequence[Path] | None = None,
 ) -> dict[str, ProfileSpec]:
@@ -466,6 +484,8 @@ def discover_builtin_profiles(
 
     if "general_ml" not in profiles:
         profiles["general_ml"] = default_general_ml_profile()
+    if "doc_axioms" not in profiles:
+        profiles["doc_axioms"] = default_doc_axioms_profile()
     return profiles
 
 
