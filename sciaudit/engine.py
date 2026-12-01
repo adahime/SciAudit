@@ -45,7 +45,7 @@ from .types import (
     TableData,
 )
 
-VERSION = "1.0.0-beta"
+VERSION = "1.0.1"
 
 _SCIAUDIT_PKG_DIR: Path = Path(__file__).resolve().parent
 _SCIAUDIT_REPO_ROOT: Path | None = (
@@ -110,6 +110,9 @@ _DETERMINISTIC_RULE_IDS: frozenset[str] = frozenset(
         "DOC-STAT-002",
         "DOC-STAT-004",
         "DOC-STAT-005",
+        "DOC-STAT-006",
+        "TRI-MODAL-002",
+        "CONTRACT-VIOLATION",
     }
 )
 _DETERMINISTIC_P0_CODE_RULES: frozenset[str] = frozenset(
@@ -146,7 +149,7 @@ _DETERMINISTIC_CODE_PATTERNS: frozenset[str] = frozenset(
 
 
 def _assign_certainty(alert: Alert) -> Alert:
-    """Populate `alert.certainty` and `alert.confidence` consistently across all rules."""
+    """Populate `alert.certainty` and tier `alert.confidence` consistently across rules."""
     ev = alert.evidence or {}
     ev_cert = str(ev.get("certainty") or "").upper()
     if ev_cert in ("DETERMINISTIC", "HIGH_CONFIDENCE", "ADVISORY"):
@@ -344,6 +347,26 @@ def audit_directory(
         raise FileNotFoundError(f"Audit target does not exist: {target}")
 
     norm_mode = mode.strip().lower()
+    if target.is_file() and target.suffix.lower() == ".zip":
+        from .core.archive_scan import audit_zip_archive
+
+        return audit_zip_archive(
+            target,
+            version=VERSION,
+            mode=norm_mode,
+            t_start=t_start,
+            audit_dir_fn=audit_directory,
+            audit_kwargs={
+                "profiles": profiles,
+                "contract": contract,
+                "recursive": recursive,
+                "tol": tol,
+                "include_tests": include_tests,
+                "mode": mode,
+                "custom_rules": custom_rules,
+            },
+        )
+
     if is_sciaudit_self_target(target):
         return AuditReport(
             tool="sciaudit",
@@ -489,8 +512,13 @@ def audit_directory(
         runtimes["taint_ast"] = (time.perf_counter() - t0) * 1000.0
 
     # --- Core Primitive 2: Universal Tabular & Group/Entity/Temporal Leakage ---
-    # Short-circuit in `fast-gate` when no Methods Contract is attached: `leakage` never emits DETERMINISTIC alerts.
-    if "leakage" in enabled_primitives and (not is_fast_gate or contract_dict is not None):
+    # Short-circuit in `fast-gate` when no explicit or manuscript-bundled contract applies.
+    has_manuscript_docs = any(
+        p.suffix.lower() in (".pdf", ".xml", ".nxml", ".jats", ".docx") for p in all_files
+    )
+    if "leakage" in enabled_primitives and (
+        not is_fast_gate or contract_dict is not None or has_manuscript_docs
+    ):
         t0 = time.perf_counter()
         for tf in table_files:
             if tf.suffix.lower() == ".xlsx" and tf in tables_by_file:
@@ -672,13 +700,16 @@ def audit_directory(
     all_alerts = _deduplicate_alerts(
         [_assign_certainty(a) for a in (core_alerts + domain_alerts) if not _should_suppress_alert(a, suppress_rules)]
     )
+    pre_gate_alerts = list(all_alerts)
 
     # --- Mode Filtering BEFORE Reachability in `fast-gate` so clean repos skip call-graph construction! ---
     if is_fast_gate:
         all_alerts = [a for a in all_alerts if a.certainty == "DETERMINISTIC"]
 
     # --- Cross-File Call-Graph & Vendored-Subrepo Dead-Symbol Pruning ---
-    if is_fast_gate and not all_alerts:
+    if is_fast_gate and not all_alerts and not (
+        (contract_dict is not None or has_manuscript_docs) and pre_gate_alerts
+    ):
         observed_facts["reachability"] = {"skipped_fast_gate_zero_alerts": True, "pruned_alerts": 0}
     else:
         t0_reach = time.perf_counter()
@@ -687,10 +718,16 @@ def audit_directory(
             pruned_dead_alerts = []
         else:
             all_alerts, pruned_dead_alerts = prune_dead_alerts(all_alerts, reach_index)
+            pre_gate_alerts, _ = prune_dead_alerts(pre_gate_alerts, reach_index)
         runtimes["reachability"] = (time.perf_counter() - t0_reach) * 1000.0
         observed_facts["reachability"] = reach_index.to_summary(pruned_alerts=len(pruned_dead_alerts))
 
     observed_facts["audit_mode"] = norm_mode
+    observed_facts["modalities"] = {
+        "code_files_scanned": len(active_code_docs),
+        "table_files_scanned": len(tables_by_file),
+        "tables_loaded": len(all_tables),
+    }
 
     report = AuditReport(
         tool="sciaudit",
@@ -711,15 +748,23 @@ def audit_directory(
     # --- Core Primitive 4: Claim-to-Code Methods Contract Verifier ---
     if contract_dict is not None and "contract" in enabled_primitives:
         t0 = time.perf_counter()
-        c_alerts, c_summary = verify_contract(report, contract_dict)
-        report.alerts = _deduplicate_alerts(report.alerts + c_alerts)
+        c_alerts, c_summary = verify_contract(
+            report, contract_dict, candidate_alerts=pre_gate_alerts
+        )
+        report.alerts = _deduplicate_alerts(report.alerts + [_assign_certainty(a) for a in c_alerts])
         report.contract_verification = c_summary
         report.module_runtimes_ms["contract"] = (time.perf_counter() - t0) * 1000.0
         report.total_runtime_ms = (time.perf_counter() - t_start) * 1000.0
 
-    # --- Native Document & Static-Appendix Surface Statistical Axioms (PDF/XML/DOCX/HTML) ---
+    # --- Native Document Axioms + Zero-Config Tri-Modal Cross-Verification ---
     from .domains.doc_axioms import enrich_report_with_doc_axioms
 
-    enrich_report_with_doc_axioms(report, profiles_arg=profiles, mode=norm_mode)
+    enrich_report_with_doc_axioms(
+        report,
+        profiles_arg=profiles,
+        mode=norm_mode,
+        tables=all_tables,
+        pre_gate_alerts=pre_gate_alerts,
+    )
 
     return report

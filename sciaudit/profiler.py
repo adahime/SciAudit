@@ -444,6 +444,33 @@ def profile_directory(
     or falling back to ["general_ml"] if none exceed `activation_threshold`.
     """
     t0 = time.perf_counter()
+    root_path = Path(root)
+    if root_path.is_file() and root_path.suffix.lower() == ".zip":
+        import shutil
+        import zipfile
+        from .core.archive_scan import _remap_path, extract_zip_to_temp
+
+        try:
+            tmp_dir, scan_root = extract_zip_to_temp(root_path)
+        except zipfile.BadZipFile as exc:
+            raise ValueError(f"BadZipFile: {exc}") from exc
+        try:
+            res = profile_directory(
+                scan_root,
+                available_profiles=available_profiles,
+                recursive=recursive,
+                include_tests=include_tests,
+                activation_threshold=activation_threshold,
+            )
+            res.target = str(root_path)
+            res.ignored_dirs = [
+                _remap_path(d, scan_root, str(root_path)) or d for d in res.ignored_dirs
+            ]
+            res.runtime_ms = (time.perf_counter() - t0) * 1000.0
+            return res
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
     profiles_map = (
         dict(available_profiles)
         if available_profiles is not None

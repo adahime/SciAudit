@@ -46,6 +46,7 @@ from .ast_utils import (
     norm_header,
     walk_live_nodes,
 )
+from .script_ast import parse_script_program, strip_script_comment_line
 from ..profiles.loader import parse_yaml_subset as parse_simple_yaml
 from ..types import Alert, CodeDocument, Priority, Severity, TableData
 
@@ -347,18 +348,128 @@ def _eval_ast_call_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) -> 
     return alerts
 
 
+def _eval_script_source_sink_rule(
+    rule: DeclarativeRule,
+    doc: CodeDocument,
+    sources: set[str],
+    sinks: set[str],
+    sanitizers: set[str],
+) -> list[Alert]:
+    """Scope-isolated `source -> sanitizer -> sink` dataflow runner for R and MATLAB scripts."""
+    prog = parse_script_program(doc.source, doc.language)
+    alerts: list[Alert] = []
+    # Isolated taint environment per lexical scope ID: `scope_id -> {var_name: (src_fn, src_line)}`
+    scope_envs: dict[int, dict[str, tuple[str, int]]] = {0: {}}
+    seen_sinks: set[tuple[int, str]] = set()
+
+    for stmt in prog.statements:
+        sid = stmt.scope_id
+        if sid not in scope_envs:
+            # Inherit top-level env minus shadowed function parameters
+            params = set(prog.scopes.get(sid).params) if sid in prog.scopes else set()
+            scope_envs[sid] = {k: v for k, v in scope_envs[0].items() if k not in params}
+        env = scope_envs[sid]
+
+        stmt_call_names = {c.base_name for c in stmt.calls} | {c.name for c in stmt.calls}
+        if sanitizers and (stmt_call_names & sanitizers):
+            for tgt in stmt.assigned_targets:
+                env.pop(tgt, None)
+            continue
+
+        # 1. Check if any sink call receives a tainted variable (directly or via R `%>%` / `|>` pipe)
+        piped_head_var: str | None = None
+        if doc.language.lower() in ("r", "rmd") and ("%>%" in stmt.masked_code or "|>" in stmt.masked_code):
+            first_seg = re.split(r"%>%|\|>", stmt.rhs_masked or stmt.masked_code, maxsplit=1)[0].strip()
+            if re.fullmatch(r"[A-Za-z.][A-Za-z0-9_.]*", first_seg):
+                piped_head_var = first_seg
+
+        inline_src: tuple[str, int] | None = None
+        for call in stmt.calls:
+            is_src = call.base_name in sources or call.name in sources
+            is_sink = call.base_name in sinks or call.name in sinks
+            if is_sink:
+                hit_var: str | None = None
+                src_info: tuple[str, int] | None = None
+                for v, info in env.items():
+                    if re.search(rf"(?<![A-Za-z0-9_.$]){re.escape(v)}(?![A-Za-z0-9_.])", call.args_masked):
+                        hit_var, src_info = v, info
+                        break
+                if hit_var is None and piped_head_var and piped_head_var in env:
+                    hit_var, src_info = piped_head_var, env[piped_head_var]
+                if hit_var is None and inline_src is not None:
+                    hit_var, src_info = "<piped>", inline_src
+                if hit_var is not None and src_info is not None:
+                    src_fn, src_ln = src_info
+                    ln = call.line
+                    if (ln >= src_ln) and (ln, hit_var) not in seen_sinks:
+                        seen_sinks.add((ln, hit_var))
+                        alerts.append(
+                            Alert(
+                                rule_id=rule.rule_id,
+                                domain=rule.domain,
+                                module="rule_dsl",
+                                severity=rule.severity,
+                                priority=rule.priority,
+                                title=rule.title or f"Pre-split `{src_fn}` flows into `{call.base_name}()`",
+                                message=(
+                                    rule.message.format(
+                                        source=src_fn, var=hit_var, sink=call.base_name, src_line=src_ln, sink_line=ln
+                                    )
+                                    if rule.message
+                                    else f"`{src_fn}()` taints `{hit_var}` at line {src_ln} before split sink `{call.base_name}()` at line {ln}."
+                                ),
+                                file=doc.path,
+                                location=doc.format_location(ln),
+                                evidence={
+                                    "dsl_rule": rule.rule_id,
+                                    "certainty": rule.certainty,
+                                    "confidence": rule.confidence,
+                                    "source": src_fn,
+                                    "variable": hit_var,
+                                    "sink": call.base_name,
+                                    "source_line": src_ln,
+                                },
+                            )
+                        )
+            if is_src and inline_src is None:
+                inline_src = (call.base_name, call.line)
+
+        # 2. Update variable taint state across assignments
+        if stmt.assigned_targets:
+            if inline_src is not None:
+                for tgt in stmt.assigned_targets:
+                    env[tgt] = inline_src
+            else:
+                rhs_vars = [
+                    v
+                    for v in env
+                    if re.search(rf"(?<![A-Za-z0-9_.$]){re.escape(v)}(?![A-Za-z0-9_.])", stmt.rhs_masked)
+                ]
+                if rhs_vars:
+                    for tgt in stmt.assigned_targets:
+                        env[tgt] = env[rhs_vars[0]]
+                else:
+                    for tgt in stmt.assigned_targets:
+                        env.pop(tgt, None)
+
+    return alerts
+
+
 def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) -> list[Alert]:
     """Declarative `source -> sanitizer -> sink` pre-split dataflow rule runner.
 
     Uses AST-scoped sanitizers and lexical scope isolation per `FunctionDef` /
-    `AsyncFunctionDef` / `ClassDef` so sibling functions or shadowed parameters
-    never cross-contaminate tainted variables.
+    `AsyncFunctionDef` / `ClassDef` (and R / MATLAB function scopes when `languages`
+    includes `r` or `matlab`) so sibling functions or shadowed parameters never
+    cross-contaminate tainted variables.
     """
     spec = rule.spec
     sources = set(_as_list(spec.get("sources")))
     sinks = set(_as_list(spec.get("sinks")))
     sanitizers = set(_as_list(spec.get("sanitizers")))
     when_tokens = [t.lower() for t in _as_list(spec.get("when_tokens_any"))]
+    raw_langs = _as_list(spec.get("languages"))
+    allowed_langs = {x.lower() for x in raw_langs} if raw_langs else {"python"}
     if not sources or not sinks:
         return []
 
@@ -379,10 +490,16 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
 
     alerts: list[Alert] = []
     for doc in docs:
-        if doc.language != "python":
+        lang = doc.language.lower()
+        if lang not in allowed_langs:
             continue
         low_src = doc.source.lower()
         if when_tokens and not any(t in low_src for t in when_tokens):
+            continue
+        if lang in ("r", "rmd", "matlab"):
+            alerts.extend(_eval_script_source_sink_rule(rule, doc, sources, sinks, sanitizers))
+            continue
+        if lang != "python":
             continue
         tree = doc.parsed_ast()
         if tree is None:
@@ -545,19 +662,65 @@ def _eval_lang_pattern_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument])
     unless_file_re = re.compile(unless_file_pat, re.IGNORECASE) if unless_file_pat else None
     unless_line_pat = str(spec.get("unless_line_regex") or "").strip()
     unless_line_re = re.compile(unless_line_pat, re.IGNORECASE) if unless_line_pat else None
+    # Preserve string literal interiors only when the rule pattern itself matches quotes (`'` or `"`)
+    pattern_needs_strings = ("'" in match_pat) or ('"' in match_pat)
 
     alerts: list[Alert] = []
     for doc in docs:
-        if doc.language.lower() not in langs:
+        lang = doc.language.lower()
+        if lang not in langs:
             continue
+
+        if lang in ("r", "rmd", "matlab", "stata"):
+            prog = parse_script_program(doc.source, lang)
+            file_haystack = "\n".join(prog.clean_lines if pattern_needs_strings else prog.masked_lines)
+            if when_re and not when_re.search(file_haystack):
+                continue
+            if unless_file_re and unless_file_re.search(file_haystack):
+                continue
+            # Evaluate balanced multi-line logical statements (with normalized single-space joins)
+            for stmt in prog.statements:
+                raw_stmt = stmt.code if pattern_needs_strings else stmt.masked_code
+                norm_stmt = re.sub(r"\s*\n\s*", " ", raw_stmt)
+                if not norm_stmt.strip():
+                    continue
+                if unless_line_re and unless_line_re.search(norm_stmt):
+                    continue
+                m = match_re.search(norm_stmt)
+                if m:
+                    matched_txt = re.sub(r"\s+", " ", m.group(0)).strip()
+                    alerts.append(
+                        Alert(
+                            rule_id=rule.rule_id,
+                            domain=rule.domain,
+                            module="rule_dsl",
+                            severity=rule.severity,
+                            priority=rule.priority,
+                            title=rule.title or f"Declarative {doc.language.upper()} rule `{rule.rule_id}`",
+                            message=(
+                                rule.message.format(match=matched_txt, location=doc.format_location(stmt.start_line))
+                                if rule.message
+                                else f"Matched `{matched_txt}` at {doc.format_location(stmt.start_line)}."
+                            ),
+                            file=doc.path,
+                            location=doc.format_location(stmt.start_line),
+                            evidence={
+                                "dsl_rule": rule.rule_id,
+                                "certainty": rule.certainty,
+                                "confidence": rule.confidence,
+                                "match": matched_txt,
+                            },
+                        )
+                    )
+                    break
+            continue
+
         if when_re and not when_re.search(doc.source):
             continue
         if unless_file_re and unless_file_re.search(doc.source):
             continue
         for lineno, line in enumerate(doc.source.splitlines(), start=1):
-            code = line.split("#", 1)[0]
-            if doc.language.lower() == "matlab":
-                code = code.split("%", 1)[0]
+            code = _strip_lang_comment(line, lang)
             if not code.strip():
                 continue
             if unless_line_re and unless_line_re.search(code):
@@ -599,7 +762,9 @@ _R_FOR_HEADER_RE = re.compile(r"^\s*([A-Za-z.][A-Za-z0-9_.]*)\s+in\s+(.+?)\s*$",
 
 
 def _strip_lang_comment(line: str, lang: str) -> str:
-    """Strip line comments while preserving string literals."""
+    """Strip line comments while preserving string literals and MATLAB transpose."""
+    if lang in ("r", "rmd", "matlab", "stata"):
+        return strip_script_comment_line(line, lang)
     comment_ch = "%" if lang == "matlab" else "#"
     in_sq = False
     in_dq = False

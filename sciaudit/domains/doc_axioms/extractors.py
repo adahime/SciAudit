@@ -32,12 +32,12 @@ _TABLE_TITLE_RE = re.compile(
     re.I,
 )
 _HEADER_CUE_RE = re.compile(
-    r"\b(9[059]%\s*CI|confidence\s+interval|AUROC|AUC|C[- ]statistic|C[- ]index|"
+    r"\b(9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)s?|confidence\s+intervals?|AUROC|AUC|C[- ]statistic|C[- ]index|"
     r"Sensitivity|Specificity|PPV|NPV|predictive\s+value|Hazard\s+ratio|Odds\s+ratio|"
     r"Risk\s+ratio|Relative\s+risk|\bHR\b|\bOR\b|\bRR\b|No\.\s*\(%\)|n\s*\(%\)|Observed\s+risk)\b",
     re.I,
 )
-_DATA_VALUE_CUE_RE = re.compile(r"\d+[.·]\d+\s*[\(\[]|\d+\s*/\s*\d+\s*[\(\[]")
+_DATA_VALUE_CUE_RE = re.compile(r"-?\d+[.·]\d+%?\s*[\(\[]|\d+\s*/\s*\d+(?:\s+[A-Za-z\-]+){0,3}\s*[\(\[]")
 
 
 @dataclass(slots=True)
@@ -542,7 +542,7 @@ def extract_pdf_segments(path: Path) -> list[TextSegment]:
 
     if not any_backend_available:
         raise RuntimeError(
-            "No PDF text extractor available (install poppler `pdftotext` or `pip install \"sciaudit[pdf]\"`)"
+            "No PDF text extractor available (run `pip install pdfplumber pypdf` or install Poppler `pdftotext`)"
         )
     raise RuntimeError("Failed to parse PDF (" + "; ".join(backend_errors) + ")")
 

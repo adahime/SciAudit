@@ -480,7 +480,17 @@ def _detect_delimiter(sample_text: str, suffix: str) -> str:
 
 
 def _decode_text_bytes(raw_bytes: bytes, *, chunk_prefix: bool = False) -> str:
-    """Decode text bytes using utf-8-sig -> gb18030 -> latin-1 (preserving Chinese Excel/WPS CSVs)."""
+    """Decode text bytes using UTF-16 BOM -> utf-8-sig -> gb18030 -> latin-1."""
+    if raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        buf = raw_bytes[:-1] if (chunk_prefix and len(raw_bytes) % 2 == 1) else raw_bytes
+        try:
+            return buf.decode("utf-16")
+        except UnicodeDecodeError:
+            if chunk_prefix and len(buf) > 4:
+                try:
+                    return buf[:-2].decode("utf-16")
+                except UnicodeDecodeError:
+                    pass
     candidates = ("utf-8-sig", "gb18030")
     for enc in candidates:
         try:

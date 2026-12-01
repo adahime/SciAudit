@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any, Callable, Literal
 
 Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
@@ -323,6 +324,129 @@ class AuditReport:
 
     def to_json(self, indent: int = 2) -> str:
         return json.dumps(self.to_dict(), indent=indent, ensure_ascii=False)
+
+    def to_sarif_dict(self) -> dict[str, Any]:
+        """Serialize report into OASIS SARIF 2.1.0 dictionary for GitHub Code Scanning / IDE integration."""
+        level_map = {
+            "CRITICAL": "error",
+            "HIGH": "error",
+            "MEDIUM": "warning",
+            "LOW": "note",
+        }
+        sorted_alerts = sorted(
+            self.alerts,
+            key=lambda a: (
+                -SEVERITY_RANK.get(a.severity, 0),
+                -PRIORITY_RANK.get(a.priority, 0),
+                a.domain,
+                a.module,
+                a.file or "",
+                a.location or "",
+                a.rule_id,
+            ),
+        )
+
+        target_path = Path(self.target) if self.target else None
+        base_dir = (
+            target_path.parent
+            if (target_path is not None and target_path.exists() and target_path.is_file())
+            else target_path
+        )
+
+        rules_by_id: dict[str, dict[str, Any]] = {}
+        rule_index_map: dict[str, int] = {}
+        results: list[dict[str, Any]] = []
+
+        for alert in sorted_alerts:
+            if alert.rule_id not in rules_by_id:
+                rule_index_map[alert.rule_id] = len(rules_by_id)
+                rules_by_id[alert.rule_id] = {
+                    "id": alert.rule_id,
+                    "name": alert.rule_id,
+                    "shortDescription": {"text": alert.title or alert.rule_id},
+                    "defaultConfiguration": {"level": level_map.get(alert.severity, "warning")},
+                    "properties": {
+                        "domain": alert.domain,
+                        "module": alert.module,
+                        "priority": alert.priority,
+                        "tags": ["scientific-integrity", alert.domain, alert.priority],
+                    },
+                }
+
+            uri_str = alert.file or self.target or "."
+            if alert.file and base_dir is not None:
+                try:
+                    rel = Path(alert.file).resolve().relative_to(base_dir.resolve())
+                    uri_str = rel.as_posix()
+                except Exception:
+                    uri_str = Path(alert.file).as_posix()
+            else:
+                uri_str = Path(uri_str).as_posix()
+
+            start_line = 1
+            if alert.location:
+                m_line = re.search(r"\bline\s+(\d+)\b", alert.location, re.IGNORECASE)
+                if m_line:
+                    start_line = max(1, int(m_line.group(1)))
+
+            phys_loc: dict[str, Any] = {
+                "artifactLocation": {"uri": uri_str},
+                "region": {"startLine": start_line},
+            }
+
+            results.append(
+                {
+                    "ruleId": alert.rule_id,
+                    "ruleIndex": rule_index_map[alert.rule_id],
+                    "level": level_map.get(alert.severity, "warning"),
+                    "message": {
+                        "text": f"[{alert.severity}/{alert.priority}] {alert.title}: {alert.message}"
+                        if alert.title
+                        else alert.message
+                    },
+                    "locations": [{"physicalLocation": phys_loc}],
+                    "properties": {
+                        "severity": alert.severity,
+                        "priority": alert.priority,
+                        "domain": alert.domain,
+                        "module": alert.module,
+                        "location_detail": alert.location,
+                        "evidence": _json_safe(alert.evidence),
+                    },
+                }
+            )
+
+        return {
+            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+            "version": "2.1.0",
+            "runs": [
+                {
+                    "tool": {
+                        "driver": {
+                            "name": "SciAudit" if (self.tool or "").lower() in ("", "sciaudit") else self.tool,
+                            "version": self.version,
+                            "informationUri": "https://github.com/adahime/SciAudit",
+                            "rules": list(rules_by_id.values()),
+                        }
+                    },
+                    "invocations": [
+                        {
+                            "executionSuccessful": len(self.parse_errors) == 0,
+                            "properties": {
+                                "active_profiles": list(self.active_profiles),
+                                "files_scanned": len(self.files_scanned),
+                                "total_runtime_ms": round(float(self.total_runtime_ms), 4),
+                            },
+                        }
+                    ],
+                    "results": results,
+                }
+            ],
+        }
+
+    def to_sarif(self, indent: int = 2) -> str:
+        """Serialize report into OASIS SARIF 2.1.0 JSON string."""
+        return json.dumps(self.to_sarif_dict(), indent=indent, ensure_ascii=False)
 
 
 def _json_safe(obj: Any) -> Any:

@@ -1,11 +1,10 @@
-"""Claim-to-Code Methods Contract Verifier (sciaudit.core.contract).
+"""Claim-to-Code Methods Contract Verifier (`sciaudit.core.contract`).
 
-Compares explicit Methods-section JSON specifications (e.g., `split_level`,
+Compares explicit or manuscript-extracted Methods specifications (e.g., `split_level`,
 `group_column`, `temporal_column`, `imputation_scope`, `scaling_scope`,
 `early_stopping_split`, `bootstrap_independent_seeds`, `allow_duplicate_features`)
-against observed code/data audit findings in an `AuditReport`, emitting
-high-confidence `CONTRACT-VIOLATION` alerts whenever code or data contradicts
-what the manuscript's Methods section claims.
+against observed code/data audit findings in an `AuditReport`, emitting deterministic
+`CONTRACT-VIOLATION` alerts strictly when code or data contradicts a Methods claim.
 """
 
 from __future__ import annotations
@@ -22,6 +21,10 @@ _GROUP_SPLIT_CLAIMS = frozenset(
         "patient_level",
         "subject",
         "subject_level",
+        "participant",
+        "participant_level",
+        "donor",
+        "donor_level",
         "group",
         "group_level",
         "grouped",
@@ -47,6 +50,30 @@ _VAL_ONLY_ES_CLAIMS = frozenset(
     {"validation", "val", "valid", "dev", "inner_cv", "validation_only", "none", "no_test"}
 )
 
+_GROUP_LEAK_RULES = (
+    "CORE-LEAK-004",
+    "MAT-001",
+    "OMICS-001",
+    "NPE-001",
+    "GEO-001",
+    "PHY-001",
+    "CORE-TAINT-004",
+)
+_PRESPLIT_LEAK_RULES = (
+    "CORE-TAINT-001",
+    "CORE-TAINT-002",
+    "MAT-002",
+    "OMICS-002",
+    "NPE-002",
+    "AICV-001",
+)
+_TEST_SELECTION_RULES = (
+    "CORE-TAINT-003",
+    "MAT-003",
+    "GEO-003",
+    "AICV-002",
+)
+
 
 def load_contract(contract: dict[str, Any] | str | Path) -> dict[str, Any]:
     """Load a Methods Contract specification from a dict or JSON file path."""
@@ -59,23 +86,35 @@ def load_contract(contract: dict[str, Any] | str | Path) -> dict[str, Any]:
     return data
 
 
+def _collect_hard_alerts(alerts_by_rule: dict[str, list[Alert]], rule_ids: tuple[str, ...]) -> list[Alert]:
+    out: list[Alert] = []
+    for rid in rule_ids:
+        out.extend(a for a in alerts_by_rule.get(rid, []) if a.priority in ("P0", "P1"))
+    return out
+
+
 def verify_contract(
     report: AuditReport,
     contract_dict: dict[str, Any],
+    *,
+    source: str = "explicit",
+    candidate_alerts: list[Alert] | None = None,
 ) -> tuple[list[Alert], dict[str, Any]]:
-    """Verify explicit Methods claims against observed code & data findings in `report`.
+    """Check Methods claims against observed code & data findings in `report`.
 
-    Returns `(contract_alerts, summary_dict)`.
+    Strictly falsification-oriented: emits `CONTRACT-VIOLATION` only on deterministic
+    contradictions; never claims formal verification of clean code.
     """
     if not isinstance(contract_dict, dict):
         raise ValueError("contract_dict must be a dictionary")
 
     alerts_by_rule: dict[str, list[Alert]] = {}
-    for a in report.alerts:
+    for a in (candidate_alerts if candidate_alerts is not None else report.alerts):
         alerts_by_rule.setdefault(a.rule_id, []).append(a)
 
     facts = report.observed_facts or {}
     taint_facts = facts.get("taint_ast", {}) if isinstance(facts, dict) else {}
+    provenance_map: dict[str, Any] = contract_dict.get("_provenance", {})
 
     contract_alerts: list[Alert] = []
     checked_clauses: list[str] = []
@@ -89,14 +128,27 @@ def verify_contract(
         supporting_rules: list[str],
         ref_alert: Alert | None = None,
     ) -> None:
+        prov = provenance_map.get(clause)
         violated_clauses.append(
             {
                 "clause": clause,
                 "claimed": claimed,
                 "observed": observed,
                 "supporting_rules": supporting_rules,
+                **({"manuscript_provenance": prov} if prov else {}),
             }
         )
+        ev: dict[str, Any] = {
+            "certainty": "DETERMINISTIC",
+            "confidence": 0.98,
+            "clause": clause,
+            "claimed": claimed,
+            "observed": observed,
+            "supporting_rules": supporting_rules,
+            "contract_source": source,
+        }
+        if prov:
+            ev["manuscript_provenance"] = prov
         contract_alerts.append(
             Alert(
                 rule_id="CONTRACT-VIOLATION",
@@ -106,17 +158,13 @@ def verify_contract(
                 priority="P0",
                 title=f"Methods Contract violated on `{clause}`",
                 message=(
-                    f"Methods contract claims `{clause} = {claimed!r}`, "
-                    f"but forensic audit observed: {observed}"
+                    f"Methods claim `{clause} = {claimed!r}` is contradicted by observed code/data: {observed}"
                 ),
                 file=ref_alert.file if ref_alert else report.target,
                 location=ref_alert.location if ref_alert else f"contract:{clause}",
-                evidence={
-                    "clause": clause,
-                    "claimed": claimed,
-                    "observed": observed,
-                    "supporting_rules": supporting_rules,
-                },
+                certainty="DETERMINISTIC",
+                confidence=0.98,
+                evidence=ev,
             )
         )
 
@@ -126,11 +174,7 @@ def verify_contract(
     if split_level:
         checked_clauses.append("split_level")
         if split_level in _GROUP_SPLIT_CLAIMS:
-            group_leak_alerts = (
-                alerts_by_rule.get("CORE-LEAK-004", [])
-                + alerts_by_rule.get("MAT-001", [])
-                + alerts_by_rule.get("CORE-TAINT-004", [])
-            )
+            group_leak_alerts = _collect_hard_alerts(alerts_by_rule, _GROUP_LEAK_RULES)
             random_without_group = bool(
                 taint_facts.get("has_random_split")
                 and not taint_facts.get("has_group_or_scaffold_split")
@@ -157,8 +201,8 @@ def verify_contract(
         elif split_level in ("temporal", "prospective", "chronological", "time"):
             temp_alerts = [
                 a
-                for a in alerts_by_rule.get("CORE-LEAK-004", [])
-                if "temporal" in a.title.lower() or "temporal_col" in a.evidence
+                for a in (alerts_by_rule.get("CORE-LEAK-004", []) + alerts_by_rule.get("GEO-002", []))
+                if "temporal" in a.title.lower() or "temporal_col" in a.evidence or a.rule_id == "GEO-002"
             ]
             random_without_temp = bool(
                 taint_facts.get("has_random_split") and not taint_facts.get("has_temporal_split")
@@ -169,7 +213,7 @@ def verify_contract(
                     "split_level",
                     contract_dict["split_level"],
                     ref.message,
-                    ["CORE-LEAK-004"],
+                    sorted({a.rule_id for a in temp_alerts}),
                     ref_alert=ref,
                 )
             elif random_without_temp:
@@ -214,11 +258,7 @@ def verify_contract(
         checked_clauses.append(scope_key)
         claimed_val = str(contract_dict[scope_key]).strip().lower()
         if claimed_val in _TRAIN_ONLY_SCOPE_CLAIMS:
-            pre_alerts = (
-                alerts_by_rule.get("CORE-TAINT-001", [])
-                + alerts_by_rule.get("CORE-TAINT-002", [])
-                + alerts_by_rule.get("MAT-002", [])
-            )
+            pre_alerts = _collect_hard_alerts(alerts_by_rule, _PRESPLIT_LEAK_RULES)
             if pre_alerts:
                 ref = pre_alerts[0]
                 _fail(
@@ -240,10 +280,7 @@ def verify_contract(
         checked_clauses.append(es_key)
         claimed_val = str(contract_dict[es_key]).strip().lower()
         if claimed_val in _VAL_ONLY_ES_CLAIMS:
-            es_alerts = (
-                alerts_by_rule.get("CORE-TAINT-003", [])
-                + alerts_by_rule.get("MAT-003", [])
-            )
+            es_alerts = _collect_hard_alerts(alerts_by_rule, _TEST_SELECTION_RULES)
             if es_alerts:
                 ref = es_alerts[0]
                 _fail(
@@ -296,6 +333,7 @@ def verify_contract(
 
     summary = {
         "status": "VIOLATED" if violated_clauses else "PASS",
+        "source": source,
         "checked_clauses": checked_clauses,
         "passed_clauses": passed_clauses,
         "violated_clauses": violated_clauses,

@@ -310,7 +310,7 @@ class TestEndToEndIntegrationAndCLI(unittest.TestCase):
                 "pipe = make_pipeline(StandardScaler(), Ridge())\n"
                 "for tr, te in gkf.split(X, y, groups=formulas):\n"
                 "    pipe.fit(X[tr], y[tr])\n"
-                "    mae = float(np.mean(np.abs(y[te] - pipe.predict(X[te]))))\n",
+                "    val_mae = float(np.mean(np.abs(y[te] - pipe.predict(X[te]))))\n",
                 encoding="utf-8",
             )
             write_xlsx(

@@ -40,6 +40,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Optional path to write full structured JSON audit report.",
     )
     scan_p.add_argument(
+        "--sarif",
+        default=None,
+        help="Optional path to write SARIF 2.1.0 report (pass '-' to print SARIF to stdout).",
+    )
+    scan_p.add_argument(
         "--json",
         action="store_true",
         dest="emit_json",
@@ -241,8 +246,9 @@ def _format_text_summary(report_dict: dict) -> str:
     ]
     if report_dict.get("contract_verification") is not None:
         cv = report_dict["contract_verification"]
+        src_tag = " [auto-extracted from manuscript]" if cv.get("source") == "auto_manuscript" else ""
         lines.append(
-            f"Methods Contract: {cv['status']} (checked={len(cv['checked_clauses'])}, violated={cv['n_violations']})"
+            f"Methods Contract: {cv['status']}{src_tag} (checked={len(cv['checked_clauses'])}, violated={cv['n_violations']})"
         )
 
     parse_errors = report_dict.get("parse_errors") or []
@@ -259,7 +265,7 @@ def _format_text_summary(report_dict: dict) -> str:
     if s.get("files_scanned", 0) == 0:
         lines.append("")
         lines.append("[WARNING] No supported files were scanned (0 code/table/document files matched).")
-        lines.append("          Supported formats: .py, .ipynb, .R, .Rmd, .m, .do, .js, .ts, .xlsx, .csv, .tsv, .pdf, .xml, .nxml, .jats, .docx, .html")
+        lines.append("          Supported formats: .zip, .py, .ipynb, .R, .Rmd, .m, .do, .js, .ts, .xlsx, .csv, .tsv, .pdf, .xml, .nxml, .jats, .docx, .html")
         lines.append("          Unsupported formats (e.g. legacy 97-2003 .xls, .pptx, binary images) are skipped — convert .xls to .xlsx or point to the paper's code/Source Data/manuscript folder.")
 
     alerts = report_dict.get("alerts", [])
@@ -277,13 +283,18 @@ def _format_text_summary(report_dict: dict) -> str:
 
 
 def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
-    """Allow shorthand `sciaudit <existing_path> [opts]` by inserting `scan` automatically."""
+    """Allow shorthand `sciaudit <path> [opts]` by inserting `scan` automatically."""
     raw = list(sys.argv[1:] if argv is None else argv)
     if (
         raw
         and raw[0] not in ("scan", "profile", "-h", "--help", "--version")
         and not raw[0].startswith("-")
-        and Path(raw[0]).exists()
+        and (
+            Path(raw[0]).exists()
+            or "/" in raw[0]
+            or "\\" in raw[0]
+            or Path(raw[0]).suffix != ""
+        )
     ):
         return ["scan", *raw]
     return raw
@@ -334,18 +345,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             out_path.parent.mkdir(parents=True, exist_ok=True)
             out_path.write_text(report_json, encoding="utf-8")
 
-        if args.emit_json:
+        sarif_json = report.to_sarif(indent=2) if args.sarif else ""
+        if args.sarif and args.sarif != "-":
+            sarif_path = Path(args.sarif)
+            sarif_path.parent.mkdir(parents=True, exist_ok=True)
+            sarif_path.write_text(sarif_json, encoding="utf-8")
+
+        if args.sarif == "-":
+            _safe_print(sarif_json)
+        elif args.emit_json:
             _safe_print(report_json)
         else:
             _safe_print(_format_text_summary(report.to_dict()))
             if args.out:
                 _safe_print(f"\nReport written to: {args.out}")
+            if args.sarif:
+                _safe_print(f"\nSARIF 2.1.0 report written to: {args.sarif}")
 
         is_self_guard = report.active_profiles == ["self_guard"]
         if not is_self_guard:
             if len(report.files_scanned) == 0:
                 return 1
-            if Path(args.target).is_file() and report.parse_errors:
+            if report.parse_errors and (Path(args.target).is_file() or len(report.parse_errors) >= len(report.files_scanned)):
                 return 1
 
         if args.fail_on and report.alerts:

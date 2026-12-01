@@ -1,0 +1,86 @@
+name: "SciAudit Research Integrity Gate"
+description: "Deterministic static analysis & Source-Data statistical auditing for scientific codebases (Python stdlib + NumPy)."
+author: "Xingyu Zhang"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "Target repository directory or file to scan."
+    required: false
+    default: "."
+  mode:
+    description: "Scan policy mode ('fast-gate' or 'standard')."
+    required: false
+    default: "fast-gate"
+  profiles:
+    description: "Domain profile(s) ('auto' or comma-separated profile names)."
+    required: false
+    default: "auto"
+  fail-on:
+    description: "Exit with code 2 when any alert meets or exceeds severity ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'ANY', or '' to disable)."
+    required: false
+    default: "CRITICAL"
+  rules:
+    description: "Optional custom YAML rule file path."
+    required: false
+    default: ""
+  sarif-output:
+    description: "Optional path to write SARIF 2.1.0 output (e.g. 'sciaudit.sarif') for GitHub Code Scanning."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version used to run SciAudit."
+    required: false
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: "Exit code returned by SciAudit (0=clean, 1=error, 2=findings met fail-on threshold)."
+    value: ${{ steps.scan.outputs.exit_code }}
+  sarif-path:
+    description: "Path to generated SARIF 2.1.0 report if sarif-output was requested."
+    value: ${{ steps.scan.outputs.sarif_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install SciAudit
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+
+    - name: Run SciAudit Scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_PROFILES: ${{ inputs.profiles }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_RULES: ${{ inputs.rules }}
+        INPUT_SARIF: ${{ inputs.sarif-output }}
+      run: |
+        ARGS=("scan" "$INPUT_PATH" "--mode" "$INPUT_MODE" "--profiles" "$INPUT_PROFILES")
+        if [ -n "$INPUT_FAIL_ON" ]; then
+          ARGS+=("--fail-on" "$INPUT_FAIL_ON")
+        fi
+        if [ -n "$INPUT_RULES" ]; then
+          ARGS+=("--rules" "$INPUT_RULES")
+        fi
+        if [ -n "$INPUT_SARIF" ]; then
+          ARGS+=("--sarif" "$INPUT_SARIF")
+          echo "sarif_path=$INPUT_SARIF" >> "$GITHUB_OUTPUT"
+        fi
+        set +e
+        sciaudit "${ARGS[@]}"
+        RC=$?
+        set -e
+        echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
+        exit $RC

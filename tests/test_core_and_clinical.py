@@ -805,7 +805,10 @@ class TestMethodsContractAndClinicalDomain(unittest.TestCase):
                 "from sklearn.pipeline import Pipeline\n"
                 "from sklearn.impute import SimpleImputer\n"
                 "gkf = GroupKFold(n_splits=5)\n"
-                "pipe = Pipeline([('imp', SimpleImputer())])\n",
+                "pipe = Pipeline([('imp', SimpleImputer())])\n"
+                "for tr, va in gkf.split(X, y, groups=patient_ids):\n"
+                "    pipe.fit(X[tr], y[tr])\n"
+                "    val_auc = pipe.score(X[va], y[va])\n",
                 encoding="utf-8",
             )
             (clean_dir / "train.csv").write_text("patient_id,egfr,creatinine\nP1,65,1.1\nP2,70,1.0\n", encoding="utf-8")

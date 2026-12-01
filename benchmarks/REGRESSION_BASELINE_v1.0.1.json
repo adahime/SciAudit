@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "tool": "sciaudit",
+  "version": "1.0.1",
+  "baseline_parent_commit": "a2be8d6",
+  "unit_test_suite": {
+    "command": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "total_tests": 157,
+    "passed": 157,
+    "failed": 0
+  },
+  "synthetic_discipline_benchmarks": {
+    "suites": [
+      "benchmarks/aicv_benchmark_summary.csv",
+      "benchmarks/geo_benchmark_summary.csv",
+      "benchmarks/matchem_benchmark_summary.csv",
+      "benchmarks/npe_benchmark_summary.csv",
+      "benchmarks/omics_benchmark_summary.csv",
+      "benchmarks/phys_benchmark_summary.csv"
+    ],
+    "total_cases": 2400,
+    "positive_cases": 1200,
+    "negative_cases": 1200,
+    "true_positives": 1200,
+    "true_negatives": 1200,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "f1_score": 1.0
+  },
+  "offline_archived_vault_regression": {
+    "total_vaults_verified": 257,
+    "crashes": 0,
+    "cohorts": {
+      "clinical_ai_w1_w5": {
+        "vaults": 117,
+        "recalled": 117,
+        "crashes": 0
+      },
+      "disciplines_02_07": {
+        "vaults": 92,
+        "recalled": 92,
+        "crashes": 0
+      },
+      "cns_nature_science_cell_34": {
+        "vaults": 34,
+        "recalled": 34,
+        "crashes": 0
+      },
+      "wave2_tier1_q1_git_bundles": {
+        "vaults": 14,
+        "recalled": 14,
+        "crashes": 0
+      }
+    },
+    "multilanguage_side_by_side_diff": {
+      "languages": ["python", "r", "matlab", "stata"],
+      "vaults_compared": 53,
+      "v1_0_0_alerts": 336,
+      "v1_0_1_alerts": 336,
+      "exact_alert_drift": 0,
+      "interpretation_note": "Zero alert drift verifies behavioral regression consistency between v1.0.0 (a2be8d6) and v1.0.1."
+    }
+  },
+  "stat_recalculation_numerical_reference": {
+    "reference_library": "SciPy 1.x exact survival functions (t, F, chi2)",
+    "runtime_dependency_required": false,
+    "random_trials_per_distribution": 500,
+    "max_absolute_error": {
+      "student_t": 1.12e-12,
+      "snedecor_f": 3.02e-13,
+      "pearson_chi2": 1.21e-14
+    }
+  }
+}

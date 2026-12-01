@@ -133,5 +133,80 @@ class TestNativeDocAxioms(unittest.TestCase):
             self.assertEqual(_select_uncle_sam_banner(), _UNCLE_SAM_ASCII)
 
 
+
+    def test_percentage_table_rows_plural_cis_cross_col_pvalue_and_pdf_folder_no_backend(self) -> None:
+        from contextlib import redirect_stderr
+        from sciaudit.domains.doc_axioms.axioms import audit_segments
+        from sciaudit.domains.doc_axioms.extractors import _parse_layout_pages_to_segments
+        from sciaudit.io_utils import read_delimited_with_raw
+        import importlib.util
+        import shutil
+
+        # 1. Percentage-bearing intervals under `Table S4` + plural `95% CIs` stub (Lancet #001 pattern)
+        page_s4 = "\n".join([
+            "Table S4 Sensitivity analyses for primary endpoint",
+            "                                                    SOF/DCV                           SOF/VEL",
+            " SVR12                                              294 (97.4%)                       292 (95%)",
+            " 90% CrIs, uninformative priors                     2.2% (-0.2%, 4.8%) P=0.93         Reference",
+            " 95% CIs                                            2.2% (-0.7%, -5.2%) p=0.14        Reference",
+        ])
+        segs = _parse_layout_pages_to_segments([page_s4])
+        fds, _ = audit_segments("supplement.pdf", segs)
+        self.assertEqual(len(fds), 1)
+        self.assertEqual(fds[0].rule_id, "DOC-STAT-001")
+        self.assertIn("2.2% (-0.7%, -5.2%)", fds[0].message)
+
+        # 2. Adjacent-column `p=0.001 (-0.32, -0.06)` from pdfplumber must NOT false-fire as point estimate 0.001
+        glued_page = "\n".join([
+            "Table S2 Subgroup treatment differences (95% CI)",
+            " Regimen   (0.08, 0.33) p=0.001 (-0.32, -0.06) p=0.005",
+        ])
+        segs_glued = _parse_layout_pages_to_segments([glued_page])
+        fds_glued, _ = audit_segments("glued.pdf", segs_glued)
+        self.assertEqual(fds_glued, [])
+
+        # 3. Clause splitter after `, whereas` (verifying \b word boundary without control char)
+        jats_clause = "<article><body><p>Calibration slope was 1.12 (0.95 to 1.31), whereas AUROC was 0.96 (0.88 to 1.09).</p></body></article>"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xp = root / "clause.xml"
+            xp.write_text(jats_clause, encoding="utf-8")
+            fds_c, _ = audit_document_file(xp, mode="fast-gate")
+            self.assertEqual([f.rule_id for f in fds_c], ["DOC-STAT-002"])
+
+            # 4. PDF-only folder without any PDF backend must surface [PARSE_ERROR] and exit 1
+            pdf_dir = root / "pdf_only"
+            pdf_dir.mkdir()
+            (pdf_dir / "supp.pdf").write_bytes(b"%PDF-1.4\n" + b"0" * 128)
+            orig_find = importlib.util.find_spec
+            with (
+                mock.patch.object(shutil, "which", return_value=None),
+                mock.patch.object(
+                    importlib.util,
+                    "find_spec",
+                    side_effect=lambda name, *a, **k: None if name in ("pdfplumber", "pypdf") else orig_find(name, *a, **k),
+                ),
+                mock.patch.dict(sys.modules, {"pdfplumber": None, "pypdf": None}),
+            ):
+                out_b, err_b = io.StringIO(), io.StringIO()
+                with redirect_stdout(out_b), redirect_stderr(err_b):
+                    rc_folder = cli_main(["scan", str(pdf_dir)])
+                self.assertEqual(rc_folder, 1)
+                self.assertIn("[PARSE_ERROR]", out_b.getvalue())
+                self.assertIn("pip install pdfplumber pypdf", out_b.getvalue())
+
+            # 5. UTF-16 BOM delimited export + shorthand missing-file clean error
+            u16 = root / "unicode_excel.tsv"
+            u16.write_bytes("Model\tp_value\nA\t1.40\n".encode("utf-16"))
+            rows_u16, _ = read_delimited_with_raw(u16)
+            self.assertEqual(rows_u16[0], ["Model", "p_value"])
+
+            out_s, err_s = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_s), redirect_stderr(err_s):
+                rc_typo = cli_main([str(root / "typo_missing.xlsx")])
+            self.assertEqual(rc_typo, 1)
+            self.assertIn("Error: Audit target does not exist", err_s.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

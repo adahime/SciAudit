@@ -498,6 +498,382 @@ def _check_stochastic_aug_on_test_dataset(
     _walk_block(tree.body, {})
 
 
+
+def _aicv001_handle_assign(
+    stmt: ast.stmt,
+    lineno: int,
+    *,
+    _emit: Any,
+    parent_map: dict[ast.AST, ast.AST],
+    _comp_performs_aug: Any,
+    _is_aug_call: Any,
+    _record_split_hit: Any,
+    oversamplers: dict[str, str],
+    vectorizers: dict[str, str],
+    tokenizers: dict[str, str],
+    embeddings: dict[str, str],
+    aug_objects: dict[str, str],
+    pre_split_tainted: dict[str, tuple[str, str, int]],
+    pending_corpus_fits: list[tuple[str, str, str, int, set[str]]],
+    train_vars: set[str],
+    test_vars: dict[str, str],
+    val_vars: set[str],
+    split_seen_line: int | None,
+    in_cv_loop: bool,
+    in_dataset_class: bool,
+    in_train_batch_loop: bool,
+) -> tuple[list[str], int | None]:
+    # Handle assignments & annotated assignments
+    assign_targets: list[str] = []
+    assign_value: ast.expr | None = None
+    raw_targets: list[ast.expr] = []
+    if isinstance(stmt, ast.Assign):
+        raw_targets = list(stmt.targets)
+        assign_targets = _extract_assign_targets(raw_targets)
+        assign_value = stmt.value
+    elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+        raw_targets = [stmt.target]
+        assign_targets = _extract_assign_targets(raw_targets)
+        assign_value = stmt.value
+
+    if assign_value is not None:
+        # 1. Track constructor assignments (outside Pipeline containers)
+        if isinstance(assign_value, ast.Call) and not _is_inside_pipeline(parent_map, assign_value):
+            cname = _get_call_name(assign_value)
+            if cname in _OVERSAMPLER_CLASSES:
+                for t in assign_targets:
+                    oversamplers[t] = cname
+            elif cname in _VECTORIZER_CLASSES:
+                for t in assign_targets:
+                    vectorizers[t] = cname
+            elif cname in _TOKENIZER_TRAIN_CLASSES:
+                for t in assign_targets:
+                    tokenizers[t] = cname
+            elif cname in _EMBEDDING_CLASSES:
+                for t in assign_targets:
+                    embeddings[t] = cname
+                # Gensim Word2Vec(sentences, ...) fits immediately if corpus arg given!
+                if (assign_value.args or any(kw.arg in ("sentences", "corpus_file", "documents") for kw in assign_value.keywords)):
+                    arg_node = assign_value.args[0] if assign_value.args else assign_value
+                    arg_test = _expr_references_test(arg_node, test_vars, train_vars, val_vars)
+                    arg_train = _expr_references_train(arg_node, train_vars)
+                    if arg_test and not arg_train:
+                        _emit(
+                            "CRITICAL",
+                            "P0",
+                            f"Embedding model `{cname}` fitted directly on test corpus",
+                            f"`{cname}()` is trained directly on test-tainted corpus {', '.join(arg_test)}.",
+                            lineno,
+                            {"leakage_type": "direct_test_embedding_fit", "operator": cname, "test_vars": arg_test},
+                        )
+                    elif split_seen_line is None and not arg_train and not in_cv_loop:
+                        cnames = _collect_names(arg_node)
+                        pending_corpus_fits.append(("embedding", cname, ", ".join(sorted(cnames)) or "corpus", lineno, cnames))
+                        for t in assign_targets:
+                            pre_split_tainted[t] = ("embedding", cname, lineno)
+            elif cname in _AUG_PIPELINE_CTORS:
+                for t in assign_targets:
+                    if not _EVAL_TRANSFORM_NAME_RE.search(t):
+                        aug_objects[t] = cname
+            elif cname == "build_vocab_from_iterator":
+                arg0 = assign_value.args[0] if assign_value.args else assign_value
+                arg_test = _expr_references_test(arg0, test_vars, train_vars, val_vars)
+                arg_train = _expr_references_train(arg0, train_vars)
+                if arg_test and not arg_train:
+                    _emit(
+                        "CRITICAL",
+                        "P0",
+                        "Vocabulary built directly on test set (`build_vocab_from_iterator`)",
+                        f"`build_vocab_from_iterator()` is called on test-tainted data {', '.join(arg_test)}.",
+                        lineno,
+                        {"leakage_type": "direct_test_vocab_fit", "operator": cname, "test_vars": arg_test},
+                    )
+                elif split_seen_line is None and not arg_train and not in_cv_loop:
+                    cnames = _collect_names(arg0)
+                    pending_corpus_fits.append(("vocab", cname, ", ".join(sorted(cnames)) or "corpus", lineno, cnames))
+                    for t in assign_targets:
+                        pre_split_tainted[t] = ("vocab", cname, lineno)
+
+        # 2. List comprehension augmentation before split
+        if (
+            split_seen_line is None
+            and not in_cv_loop
+            and not in_dataset_class
+            and not in_train_batch_loop
+        ):
+            comp_op = _comp_performs_aug(assign_value)
+            if comp_op:
+                for t in assign_targets:
+                    if not _TRAIN_VAR_RE.search(t):
+                        pre_split_tainted[t] = ("augmentation", comp_op, lineno)
+
+        # 3. Direct pre-split mixup/cutmix/augment_dataset call
+        if (
+            isinstance(assign_value, ast.Call)
+            and split_seen_line is None
+            and not in_cv_loop
+            and not in_dataset_class
+            and not in_train_batch_loop
+        ):
+            aug_op = _is_aug_call(assign_value)
+            if aug_op:
+                if not _expr_references_train(assign_value, train_vars):
+                    for t in assign_targets:
+                        if not _TRAIN_VAR_RE.search(t):
+                            pre_split_tainted[t] = ("augmentation", aug_op, lineno)
+
+        # 4. Propagate pre_split_tainted through concat/stack/array/list/Dataset wrappers
+        rhs_names = _collect_names(assign_value)
+        is_split_call_rhs = isinstance(assign_value, ast.Call) and _get_call_name(assign_value) in _SPLIT_FUNCS
+        if not is_split_call_rhs and split_seen_line is None:
+            for rn in rhs_names:
+                if rn in pre_split_tainted:
+                    for t in assign_targets:
+                        if t not in pre_split_tainted and not _TRAIN_VAR_RE.search(t) and not _TEST_VAR_RE.search(t):
+                            pre_split_tainted[t] = pre_split_tainted[rn]
+                    break
+
+        # 5. Track train_test_split / random_split outputs & manual train/test slicing of tainted vars
+        if isinstance(assign_value, ast.Call):
+            cname = _get_call_name(assign_value)
+            if cname == "train_test_split":
+                if len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)):
+                    for idx_e, elt in enumerate(raw_targets[0].elts):
+                        if isinstance(elt, ast.Name):
+                            if idx_e % 2 == 0:
+                                train_vars.add(elt.id)
+                                test_vars.pop(elt.id, None)
+                            elif _VAL_ALIAS_TARGET_RE.match(elt.id):
+                                val_vars.add(elt.id)
+                            else:
+                                test_vars[elt.id] = f"train_test_split@line{lineno}"
+            elif cname == "random_split" and len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)):
+                elts = raw_targets[0].elts
+                if len(elts) >= 2 and isinstance(elts[0], ast.Name):
+                    train_vars.add(elts[0].id)
+                if len(elts) == 2 and isinstance(elts[1], ast.Name):
+                    if _VAL_ALIAS_TARGET_RE.match(elts[1].id):
+                        val_vars.add(elts[1].id)
+                    else:
+                        test_vars[elts[1].id] = f"random_split@line{lineno}"
+                elif len(elts) >= 3:
+                    if isinstance(elts[1], ast.Name):
+                        val_vars.add(elts[1].id)
+                    if isinstance(elts[-1], ast.Name):
+                        test_vars[elts[-1].id] = f"random_split@line{lineno}"
+        elif isinstance(assign_value, ast.Subscript):
+            # Detect manual slice splitting of pre-split tainted var: `X_test = X_aug[800:]`
+            if len(assign_targets) == 1 and _TEST_VAR_RE.search(assign_targets[0]):
+                base_names = _collect_names(assign_value.value)
+                if any(n in pre_split_tainted for n in base_names):
+                    _record_split_hit("slice_split", lineno, base_names, check_all_pending=True)
+                    split_seen_line = split_seen_line or lineno
+                    test_vars[assign_targets[0]] = f"slice@line{lineno}"
+            elif len(assign_targets) == 1 and _TRAIN_VAR_RE.search(assign_targets[0]):
+                train_vars.add(assign_targets[0])
+
+    return assign_targets, split_seen_line
+
+
+def _aicv001_inspect_direct_calls(
+    stmt: ast.stmt,
+    lineno: int,
+    assign_targets: list[str],
+    *,
+    doc: CodeDocument,
+    _emit: Any,
+    parent_map: dict[ast.AST, ast.AST],
+    splitter_vars: set[str],
+    _record_split_hit: Any,
+    oversamplers: dict[str, str],
+    vectorizers: dict[str, str],
+    tokenizers: dict[str, str],
+    embeddings: dict[str, str],
+    aug_objects: dict[str, str],
+    pre_split_tainted: dict[str, tuple[str, str, int]],
+    fitted_pre_split_objs: dict[str, tuple[str, str, str, int]],
+    pending_corpus_fits: list[tuple[str, str, str, int, set[str]]],
+    train_vars: set[str],
+    test_vars: dict[str, str],
+    val_vars: set[str],
+    split_seen_line: int | None,
+    in_cv_loop: bool,
+) -> int | None:
+    # Inspect all direct calls in this statement
+    for call in _direct_calls_in_stmt(stmt):
+        cname = _get_call_name(call)
+        cline = getattr(call, "lineno", lineno)
+        if _is_inside_pipeline(parent_map, call):
+            continue
+
+        # Determine receiver class if attribute call
+        recv_name = ""
+        recv_cls = ""
+        recv_kind = ""
+        if isinstance(call.func, ast.Attribute):
+            rv = call.func.value
+            if isinstance(rv, ast.Name):
+                recv_name = rv.id
+                if recv_name in oversamplers:
+                    recv_cls, recv_kind = oversamplers[recv_name], "oversampling"
+                elif recv_name in vectorizers:
+                    recv_cls, recv_kind = vectorizers[recv_name], "vectorizer"
+                elif recv_name in tokenizers:
+                    recv_cls, recv_kind = tokenizers[recv_name], "tokenizer"
+                elif recv_name in embeddings:
+                    recv_cls, recv_kind = embeddings[recv_name], "embedding"
+                elif recv_name in _TOKENIZER_TRAIN_CLASSES:
+                    recv_cls, recv_kind = recv_name, "tokenizer"
+                elif recv_name in aug_objects and aug_objects[recv_name] == "ImageDataGenerator":
+                    recv_cls, recv_kind = "ImageDataGenerator", "augmentation"
+            elif isinstance(rv, ast.Call):
+                inner_c = _get_call_name(rv)
+                if inner_c in _OVERSAMPLER_CLASSES:
+                    recv_cls, recv_kind = inner_c, "oversampling"
+                elif inner_c in _VECTORIZER_CLASSES:
+                    recv_cls, recv_kind = inner_c, "vectorizer"
+                elif inner_c in _TOKENIZER_TRAIN_CLASSES:
+                    recv_cls, recv_kind = inner_c, "tokenizer"
+                elif inner_c in _EMBEDDING_CLASSES:
+                    recv_cls, recv_kind = inner_c, "embedding"
+                elif inner_c == "ImageDataGenerator":
+                    recv_cls, recv_kind = inner_c, "augmentation"
+
+        # A. Oversampler / Vectorizer / ImageDataGenerator `.fit`, `.fit_transform`, `.fit_resample`, `.transform`
+        if recv_kind in ("oversampling", "vectorizer", "augmentation") and cname in (
+            "fit",
+            "fit_transform",
+            "fit_resample",
+            "transform",
+        ):
+            arg0 = call.args[0] if call.args else None
+            arg0_test = _expr_references_test(arg0, test_vars, train_vars, val_vars) if arg0 is not None else []
+            arg0_train = _expr_references_train(arg0, train_vars) if arg0 is not None else False
+            arg0_names = _collect_names(arg0) if arg0 is not None else set()
+
+            if cname in ("fit", "fit_transform", "fit_resample"):
+                if arg0_test and not arg0_train:
+                    _emit(
+                        "CRITICAL",
+                        "P0",
+                        f"`{recv_cls}.{cname}()` called directly on test split",
+                        (
+                            f"`{recv_cls}.{cname}()` is fitted directly on test-tainted variable(s) "
+                            f"{', '.join(arg0_test)}, leaking test distribution/vocabulary."
+                        ),
+                        cline,
+                        {
+                            "leakage_type": f"direct_test_{recv_kind}_fit",
+                            "operator": recv_cls,
+                            "method": cname,
+                            "test_vars": arg0_test,
+                        },
+                    )
+                elif split_seen_line is None and not arg0_train and not in_cv_loop:
+                    for t in assign_targets:
+                        pre_split_tainted[t] = (recv_kind, recv_cls, cline)
+                    if cname == "fit":
+                        if recv_name:
+                            fitted_pre_split_objs[recv_name] = (
+                                recv_kind,
+                                recv_cls,
+                                ",".join(sorted(arg0_names)) or "full_data",
+                                cline,
+                            )
+                            if recv_cls == "ImageDataGenerator":
+                                pending_corpus_fits.append(
+                                    (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
+                                )
+                        else:
+                            pending_corpus_fits.append(
+                                (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
+                            )
+                    elif not assign_targets:
+                        pending_corpus_fits.append(
+                            (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
+                        )
+            elif cname == "transform" and recv_name in fitted_pre_split_objs:
+                f_kind, f_cls, f_arg, f_line = fitted_pre_split_objs[recv_name]
+                if arg0_train or arg0_test:
+                    prio = "P0" if f_cls != "HashingVectorizer" else "P1"
+                    _emit(
+                        "CRITICAL",
+                        prio,
+                        f"Pre-split `{f_cls}.fit()` on full corpus before split",
+                        (
+                            f"`{f_cls}.fit({f_arg})` at {doc.format_location(f_line)} was fitted "
+                            f"before splitting and applied via `.transform()` at {doc.format_location(cline)}."
+                        ),
+                        cline,
+                        {
+                            "leakage_type": f"presplit_{f_kind}",
+                            "operator": f_cls,
+                            "fit_line": f_line,
+                            "fit_arg": f_arg,
+                        },
+                    )
+                else:
+                    for t in assign_targets:
+                        pre_split_tainted[t] = (f_kind, f_cls, f_line)
+
+        # B. Tokenizer / Vocab / SentencePiece / Gensim training calls
+        is_tok_fit = (
+            cname in ("fit_on_texts", "fit_on_sequences", "adapt", "build_vocab", "train_from_iterator", "train_new_from_iterator")
+            or (recv_kind == "tokenizer" and cname in ("train", "Train"))
+            or (recv_kind == "embedding" and cname in ("build_vocab", "train"))
+            or (
+                isinstance(call.func, ast.Attribute)
+                and cname in ("train", "Train")
+                and "sentencepiece" in _get_full_attr_name(call.func.value).lower()
+            )
+        )
+        if is_tok_fit:
+            arg_node = call.args[0] if call.args else call
+            arg_test = _expr_references_test(arg_node, test_vars, train_vars, val_vars)
+            arg_train = _expr_references_train(arg_node, train_vars)
+            op_lbl = f"{recv_cls or _get_full_attr_name(call.func.value) if isinstance(call.func, ast.Attribute) else ''}.{cname}".lstrip(".")
+            if arg_test and not arg_train:
+                _emit(
+                    "CRITICAL",
+                    "P0",
+                    f"Tokenizer/vocab `{op_lbl}()` fitted directly on test corpus",
+                    f"`{op_lbl}()` is fitted on test-tainted variable(s) {', '.join(arg_test)}.",
+                    cline,
+                    {"leakage_type": "direct_test_tokenizer_fit", "operator": op_lbl, "test_vars": arg_test},
+                )
+            elif split_seen_line is None and not arg_train and not in_cv_loop:
+                cnames = _collect_names(arg_node)
+                pending_corpus_fits.append(
+                    (recv_kind or "tokenizer", op_lbl, ", ".join(sorted(cnames)) or "corpus", cline, cnames)
+                )
+                if recv_name:
+                    fitted_pre_split_objs[recv_name] = (
+                        recv_kind or "tokenizer",
+                        op_lbl,
+                        ", ".join(sorted(cnames)) or "corpus",
+                        cline,
+                    )
+
+        # C. Split / CV boundary calls
+        is_hf_tts = cname == "train_test_split" and isinstance(call.func, ast.Attribute)
+        if cname in _SPLIT_FUNCS or is_hf_tts:
+            arg_names = _collect_names(call)
+            _record_split_hit(cname, cline, arg_names, check_all_pending=True)
+            split_seen_line = split_seen_line or cline
+        elif cname == "split" and isinstance(call.func, ast.Attribute):
+            rv_name = _get_full_attr_name(call.func.value)
+            if rv_name in splitter_vars or re.search(
+                r"(?:kf|kfold|skf|gkf|sgkf|cv|splitter|sss|gss|rkf|rskf)",
+                rv_name,
+                re.IGNORECASE,
+            ):
+                arg_names = _collect_names(call)
+                _record_split_hit(f"{rv_name}.split", cline, arg_names, check_all_pending=True)
+                split_seen_line = split_seen_line or cline
+
+    return split_seen_line
+
+
 def check_aicv001_code(doc: CodeDocument) -> list[Alert]:
     """Detect AICV-001: pre-split augmentation/oversampling & vectorizer/tokenizer leakage."""
     if doc.language != "python":
@@ -867,327 +1243,52 @@ def check_aicv001_code(doc: CodeDocument) -> list[Alert]:
                 )
                 continue
 
-            # Handle assignments & annotated assignments
-            assign_targets: list[str] = []
-            assign_value: ast.expr | None = None
-            raw_targets: list[ast.expr] = []
-            if isinstance(stmt, ast.Assign):
-                raw_targets = list(stmt.targets)
-                assign_targets = _extract_assign_targets(raw_targets)
-                assign_value = stmt.value
-            elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
-                raw_targets = [stmt.target]
-                assign_targets = _extract_assign_targets(raw_targets)
-                assign_value = stmt.value
-
-            if assign_value is not None:
-                # 1. Track constructor assignments (outside Pipeline containers)
-                if isinstance(assign_value, ast.Call) and not _is_inside_pipeline(parent_map, assign_value):
-                    cname = _get_call_name(assign_value)
-                    if cname in _OVERSAMPLER_CLASSES:
-                        for t in assign_targets:
-                            oversamplers[t] = cname
-                    elif cname in _VECTORIZER_CLASSES:
-                        for t in assign_targets:
-                            vectorizers[t] = cname
-                    elif cname in _TOKENIZER_TRAIN_CLASSES:
-                        for t in assign_targets:
-                            tokenizers[t] = cname
-                    elif cname in _EMBEDDING_CLASSES:
-                        for t in assign_targets:
-                            embeddings[t] = cname
-                        # Gensim Word2Vec(sentences, ...) fits immediately if corpus arg given!
-                        if (assign_value.args or any(kw.arg in ("sentences", "corpus_file", "documents") for kw in assign_value.keywords)):
-                            arg_node = assign_value.args[0] if assign_value.args else assign_value
-                            arg_test = _expr_references_test(arg_node, test_vars, train_vars, val_vars)
-                            arg_train = _expr_references_train(arg_node, train_vars)
-                            if arg_test and not arg_train:
-                                _emit(
-                                    "CRITICAL",
-                                    "P0",
-                                    f"Embedding model `{cname}` fitted directly on test corpus",
-                                    f"`{cname}()` is trained directly on test-tainted corpus {', '.join(arg_test)}.",
-                                    lineno,
-                                    {"leakage_type": "direct_test_embedding_fit", "operator": cname, "test_vars": arg_test},
-                                )
-                            elif split_seen_line is None and not arg_train and not in_cv_loop:
-                                cnames = _collect_names(arg_node)
-                                pending_corpus_fits.append(("embedding", cname, ", ".join(sorted(cnames)) or "corpus", lineno, cnames))
-                                for t in assign_targets:
-                                    pre_split_tainted[t] = ("embedding", cname, lineno)
-                    elif cname in _AUG_PIPELINE_CTORS:
-                        for t in assign_targets:
-                            if not _EVAL_TRANSFORM_NAME_RE.search(t):
-                                aug_objects[t] = cname
-                    elif cname == "build_vocab_from_iterator":
-                        arg0 = assign_value.args[0] if assign_value.args else assign_value
-                        arg_test = _expr_references_test(arg0, test_vars, train_vars, val_vars)
-                        arg_train = _expr_references_train(arg0, train_vars)
-                        if arg_test and not arg_train:
-                            _emit(
-                                "CRITICAL",
-                                "P0",
-                                "Vocabulary built directly on test set (`build_vocab_from_iterator`)",
-                                f"`build_vocab_from_iterator()` is called on test-tainted data {', '.join(arg_test)}.",
-                                lineno,
-                                {"leakage_type": "direct_test_vocab_fit", "operator": cname, "test_vars": arg_test},
-                            )
-                        elif split_seen_line is None and not arg_train and not in_cv_loop:
-                            cnames = _collect_names(arg0)
-                            pending_corpus_fits.append(("vocab", cname, ", ".join(sorted(cnames)) or "corpus", lineno, cnames))
-                            for t in assign_targets:
-                                pre_split_tainted[t] = ("vocab", cname, lineno)
-
-                # 2. List comprehension augmentation before split
-                if (
-                    split_seen_line is None
-                    and not in_cv_loop
-                    and not in_dataset_class
-                    and not in_train_batch_loop
-                ):
-                    comp_op = _comp_performs_aug(assign_value)
-                    if comp_op:
-                        for t in assign_targets:
-                            if not _TRAIN_VAR_RE.search(t):
-                                pre_split_tainted[t] = ("augmentation", comp_op, lineno)
-
-                # 3. Direct pre-split mixup/cutmix/augment_dataset call
-                if (
-                    isinstance(assign_value, ast.Call)
-                    and split_seen_line is None
-                    and not in_cv_loop
-                    and not in_dataset_class
-                    and not in_train_batch_loop
-                ):
-                    aug_op = _is_aug_call(assign_value)
-                    if aug_op:
-                        if not _expr_references_train(assign_value, train_vars):
-                            for t in assign_targets:
-                                if not _TRAIN_VAR_RE.search(t):
-                                    pre_split_tainted[t] = ("augmentation", aug_op, lineno)
-
-                # 4. Propagate pre_split_tainted through concat/stack/array/list/Dataset wrappers
-                rhs_names = _collect_names(assign_value)
-                is_split_call_rhs = isinstance(assign_value, ast.Call) and _get_call_name(assign_value) in _SPLIT_FUNCS
-                if not is_split_call_rhs and split_seen_line is None:
-                    for rn in rhs_names:
-                        if rn in pre_split_tainted:
-                            for t in assign_targets:
-                                if t not in pre_split_tainted and not _TRAIN_VAR_RE.search(t) and not _TEST_VAR_RE.search(t):
-                                    pre_split_tainted[t] = pre_split_tainted[rn]
-                            break
-
-                # 5. Track train_test_split / random_split outputs & manual train/test slicing of tainted vars
-                if isinstance(assign_value, ast.Call):
-                    cname = _get_call_name(assign_value)
-                    if cname == "train_test_split":
-                        if len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)):
-                            for idx_e, elt in enumerate(raw_targets[0].elts):
-                                if isinstance(elt, ast.Name):
-                                    if idx_e % 2 == 0:
-                                        train_vars.add(elt.id)
-                                        test_vars.pop(elt.id, None)
-                                    elif _VAL_ALIAS_TARGET_RE.match(elt.id):
-                                        val_vars.add(elt.id)
-                                    else:
-                                        test_vars[elt.id] = f"train_test_split@line{lineno}"
-                    elif cname == "random_split" and len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)):
-                        elts = raw_targets[0].elts
-                        if len(elts) >= 2 and isinstance(elts[0], ast.Name):
-                            train_vars.add(elts[0].id)
-                        if len(elts) == 2 and isinstance(elts[1], ast.Name):
-                            if _VAL_ALIAS_TARGET_RE.match(elts[1].id):
-                                val_vars.add(elts[1].id)
-                            else:
-                                test_vars[elts[1].id] = f"random_split@line{lineno}"
-                        elif len(elts) >= 3:
-                            if isinstance(elts[1], ast.Name):
-                                val_vars.add(elts[1].id)
-                            if isinstance(elts[-1], ast.Name):
-                                test_vars[elts[-1].id] = f"random_split@line{lineno}"
-                elif isinstance(assign_value, ast.Subscript):
-                    # Detect manual slice splitting of pre-split tainted var: `X_test = X_aug[800:]`
-                    if len(assign_targets) == 1 and _TEST_VAR_RE.search(assign_targets[0]):
-                        base_names = _collect_names(assign_value.value)
-                        if any(n in pre_split_tainted for n in base_names):
-                            _record_split_hit("slice_split", lineno, base_names, check_all_pending=True)
-                            split_seen_line = split_seen_line or lineno
-                            test_vars[assign_targets[0]] = f"slice@line{lineno}"
-                    elif len(assign_targets) == 1 and _TRAIN_VAR_RE.search(assign_targets[0]):
-                        train_vars.add(assign_targets[0])
-
-            # Inspect all direct calls in this statement
-            for call in _direct_calls_in_stmt(stmt):
-                cname = _get_call_name(call)
-                cline = getattr(call, "lineno", lineno)
-                if _is_inside_pipeline(parent_map, call):
-                    continue
-
-                # Determine receiver class if attribute call
-                recv_name = ""
-                recv_cls = ""
-                recv_kind = ""
-                if isinstance(call.func, ast.Attribute):
-                    rv = call.func.value
-                    if isinstance(rv, ast.Name):
-                        recv_name = rv.id
-                        if recv_name in oversamplers:
-                            recv_cls, recv_kind = oversamplers[recv_name], "oversampling"
-                        elif recv_name in vectorizers:
-                            recv_cls, recv_kind = vectorizers[recv_name], "vectorizer"
-                        elif recv_name in tokenizers:
-                            recv_cls, recv_kind = tokenizers[recv_name], "tokenizer"
-                        elif recv_name in embeddings:
-                            recv_cls, recv_kind = embeddings[recv_name], "embedding"
-                        elif recv_name in _TOKENIZER_TRAIN_CLASSES:
-                            recv_cls, recv_kind = recv_name, "tokenizer"
-                        elif recv_name in aug_objects and aug_objects[recv_name] == "ImageDataGenerator":
-                            recv_cls, recv_kind = "ImageDataGenerator", "augmentation"
-                    elif isinstance(rv, ast.Call):
-                        inner_c = _get_call_name(rv)
-                        if inner_c in _OVERSAMPLER_CLASSES:
-                            recv_cls, recv_kind = inner_c, "oversampling"
-                        elif inner_c in _VECTORIZER_CLASSES:
-                            recv_cls, recv_kind = inner_c, "vectorizer"
-                        elif inner_c in _TOKENIZER_TRAIN_CLASSES:
-                            recv_cls, recv_kind = inner_c, "tokenizer"
-                        elif inner_c in _EMBEDDING_CLASSES:
-                            recv_cls, recv_kind = inner_c, "embedding"
-                        elif inner_c == "ImageDataGenerator":
-                            recv_cls, recv_kind = inner_c, "augmentation"
-
-                # A. Oversampler / Vectorizer / ImageDataGenerator `.fit`, `.fit_transform`, `.fit_resample`, `.transform`
-                if recv_kind in ("oversampling", "vectorizer", "augmentation") and cname in (
-                    "fit",
-                    "fit_transform",
-                    "fit_resample",
-                    "transform",
-                ):
-                    arg0 = call.args[0] if call.args else None
-                    arg0_test = _expr_references_test(arg0, test_vars, train_vars, val_vars) if arg0 is not None else []
-                    arg0_train = _expr_references_train(arg0, train_vars) if arg0 is not None else False
-                    arg0_names = _collect_names(arg0) if arg0 is not None else set()
-
-                    if cname in ("fit", "fit_transform", "fit_resample"):
-                        if arg0_test and not arg0_train:
-                            _emit(
-                                "CRITICAL",
-                                "P0",
-                                f"`{recv_cls}.{cname}()` called directly on test split",
-                                (
-                                    f"`{recv_cls}.{cname}()` is fitted directly on test-tainted variable(s) "
-                                    f"{', '.join(arg0_test)}, leaking test distribution/vocabulary."
-                                ),
-                                cline,
-                                {
-                                    "leakage_type": f"direct_test_{recv_kind}_fit",
-                                    "operator": recv_cls,
-                                    "method": cname,
-                                    "test_vars": arg0_test,
-                                },
-                            )
-                        elif split_seen_line is None and not arg0_train and not in_cv_loop:
-                            for t in assign_targets:
-                                pre_split_tainted[t] = (recv_kind, recv_cls, cline)
-                            if cname == "fit":
-                                if recv_name:
-                                    fitted_pre_split_objs[recv_name] = (
-                                        recv_kind,
-                                        recv_cls,
-                                        ",".join(sorted(arg0_names)) or "full_data",
-                                        cline,
-                                    )
-                                    if recv_cls == "ImageDataGenerator":
-                                        pending_corpus_fits.append(
-                                            (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
-                                        )
-                                else:
-                                    pending_corpus_fits.append(
-                                        (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
-                                    )
-                            elif not assign_targets:
-                                pending_corpus_fits.append(
-                                    (recv_kind, recv_cls, ",".join(sorted(arg0_names)) or "full_data", cline, arg0_names)
-                                )
-                    elif cname == "transform" and recv_name in fitted_pre_split_objs:
-                        f_kind, f_cls, f_arg, f_line = fitted_pre_split_objs[recv_name]
-                        if arg0_train or arg0_test:
-                            prio = "P0" if f_cls != "HashingVectorizer" else "P1"
-                            _emit(
-                                "CRITICAL",
-                                prio,
-                                f"Pre-split `{f_cls}.fit()` on full corpus before split",
-                                (
-                                    f"`{f_cls}.fit({f_arg})` at {doc.format_location(f_line)} was fitted "
-                                    f"before splitting and applied via `.transform()` at {doc.format_location(cline)}."
-                                ),
-                                cline,
-                                {
-                                    "leakage_type": f"presplit_{f_kind}",
-                                    "operator": f_cls,
-                                    "fit_line": f_line,
-                                    "fit_arg": f_arg,
-                                },
-                            )
-                        else:
-                            for t in assign_targets:
-                                pre_split_tainted[t] = (f_kind, f_cls, f_line)
-
-                # B. Tokenizer / Vocab / SentencePiece / Gensim training calls
-                is_tok_fit = (
-                    cname in ("fit_on_texts", "fit_on_sequences", "adapt", "build_vocab", "train_from_iterator", "train_new_from_iterator")
-                    or (recv_kind == "tokenizer" and cname in ("train", "Train"))
-                    or (recv_kind == "embedding" and cname in ("build_vocab", "train"))
-                    or (
-                        isinstance(call.func, ast.Attribute)
-                        and cname in ("train", "Train")
-                        and "sentencepiece" in _get_full_attr_name(call.func.value).lower()
-                    )
-                )
-                if is_tok_fit:
-                    arg_node = call.args[0] if call.args else call
-                    arg_test = _expr_references_test(arg_node, test_vars, train_vars, val_vars)
-                    arg_train = _expr_references_train(arg_node, train_vars)
-                    op_lbl = f"{recv_cls or _get_full_attr_name(call.func.value) if isinstance(call.func, ast.Attribute) else ''}.{cname}".lstrip(".")
-                    if arg_test and not arg_train:
-                        _emit(
-                            "CRITICAL",
-                            "P0",
-                            f"Tokenizer/vocab `{op_lbl}()` fitted directly on test corpus",
-                            f"`{op_lbl}()` is fitted on test-tainted variable(s) {', '.join(arg_test)}.",
-                            cline,
-                            {"leakage_type": "direct_test_tokenizer_fit", "operator": op_lbl, "test_vars": arg_test},
-                        )
-                    elif split_seen_line is None and not arg_train and not in_cv_loop:
-                        cnames = _collect_names(arg_node)
-                        pending_corpus_fits.append(
-                            (recv_kind or "tokenizer", op_lbl, ", ".join(sorted(cnames)) or "corpus", cline, cnames)
-                        )
-                        if recv_name:
-                            fitted_pre_split_objs[recv_name] = (
-                                recv_kind or "tokenizer",
-                                op_lbl,
-                                ", ".join(sorted(cnames)) or "corpus",
-                                cline,
-                            )
-
-                # C. Split / CV boundary calls
-                is_hf_tts = cname == "train_test_split" and isinstance(call.func, ast.Attribute)
-                if cname in _SPLIT_FUNCS or is_hf_tts:
-                    arg_names = _collect_names(call)
-                    _record_split_hit(cname, cline, arg_names, check_all_pending=True)
-                    split_seen_line = split_seen_line or cline
-                elif cname == "split" and isinstance(call.func, ast.Attribute):
-                    rv_name = _get_full_attr_name(call.func.value)
-                    if rv_name in splitter_vars or re.search(
-                        r"(?:kf|kfold|skf|gkf|sgkf|cv|splitter|sss|gss|rkf|rskf)",
-                        rv_name,
-                        re.IGNORECASE,
-                    ):
-                        arg_names = _collect_names(call)
-                        _record_split_hit(f"{rv_name}.split", cline, arg_names, check_all_pending=True)
-                        split_seen_line = split_seen_line or cline
-
+            assign_targets, split_seen_line = _aicv001_handle_assign(
+                stmt,
+                lineno,
+                _emit=_emit,
+                parent_map=parent_map,
+                _comp_performs_aug=_comp_performs_aug,
+                _is_aug_call=_is_aug_call,
+                _record_split_hit=_record_split_hit,
+                oversamplers=oversamplers,
+                vectorizers=vectorizers,
+                tokenizers=tokenizers,
+                embeddings=embeddings,
+                aug_objects=aug_objects,
+                pre_split_tainted=pre_split_tainted,
+                pending_corpus_fits=pending_corpus_fits,
+                train_vars=train_vars,
+                test_vars=test_vars,
+                val_vars=val_vars,
+                split_seen_line=split_seen_line,
+                in_cv_loop=in_cv_loop,
+                in_dataset_class=in_dataset_class,
+                in_train_batch_loop=in_train_batch_loop,
+            )
+            split_seen_line = _aicv001_inspect_direct_calls(
+                stmt,
+                lineno,
+                assign_targets,
+                doc=doc,
+                _emit=_emit,
+                parent_map=parent_map,
+                splitter_vars=splitter_vars,
+                _record_split_hit=_record_split_hit,
+                oversamplers=oversamplers,
+                vectorizers=vectorizers,
+                tokenizers=tokenizers,
+                embeddings=embeddings,
+                aug_objects=aug_objects,
+                pre_split_tainted=pre_split_tainted,
+                fitted_pre_split_objs=fitted_pre_split_objs,
+                pending_corpus_fits=pending_corpus_fits,
+                train_vars=train_vars,
+                test_vars=test_vars,
+                val_vars=val_vars,
+                split_seen_line=split_seen_line,
+                in_cv_loop=in_cv_loop,
+            )
             # Recurse into compound statements (If / With / Try / While)
             if isinstance(stmt, ast.If):
                 s1 = _analyze_block(

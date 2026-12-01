@@ -24,6 +24,7 @@ import re
 from typing import Any
 
 from .extractors import TextSegment, normalize_medical_typography
+from .stat_recalc import audit_inline_test_statistics
 
 
 @dataclass(slots=True)
@@ -142,6 +143,7 @@ def _check_log_symmetry_envelope(est: float, d_e: int, lo: float, d_l: int, hi: 
 def audit_segments(
     file_path: str,
     segments: list[TextSegment],
+    mode: str = "standard",
 ) -> tuple[list[DocFinding], dict[str, int]]:
     findings: list[DocFinding] = []
     stats = {
@@ -204,23 +206,27 @@ def audit_segments(
 
             est, lo, hi = float(s_est), float(s_lo), float(s_hi)
             has_pct = bool(m.group("est_pct") or m.group("lo_pct") or m.group("hi_pct"))
-            # Guard against threshold labels like `<7.4% (83.5, 96.6)` where `7.4%` is preceded by `<` or `>`!
-            pre_char = text[m.start() - 1] if m.start() > 0 else ""
-            if pre_char in ("<", ">", "≤", "≥") or (m.group("est_pct") and not m.group("lo_pct") and not ci_lbl and abs(est - (lo + hi) / 2.0) > 25.0):
-                continue
-
             local_pre = text[max(0, m.start() - 80) : m.start()]
             local_post = text[m.end() : min(len(text), m.end() + 40)]
             full_ctx = f"{meta_ctx} :: {local_pre}"
 
-            if "," in sep and not (ci_lbl or re.search(r"\b(9[059]%\s*(?:CI|CrI|UI)|confidence interval)\b", full_ctx, re.I) or re.search(r"^[,;\s]*p(?:[- ]value)?\s*[=<]", local_post, re.I)):
+            # Guard against threshold labels (`<7.4%`) and cross-column p-values (`p=0.001 (-0.32, -0.06)`)!
+            pre_char = text[m.start() - 1] if m.start() > 0 else ""
+            if (
+                pre_char in ("<", ">", "≤", "≥", "=")
+                or re.search(r"\b(?:p|p[- ]value)\s*[=<>≤≥:]\s*$", local_pre, re.I)
+                or (m.group("est_pct") and not m.group("lo_pct") and not ci_lbl and abs(est - (lo + hi) / 2.0) > 25.0)
+            ):
                 continue
 
-            is_iqr = bool(_IQR_NON_CI_RE.search(local_pre) or (not ci_lbl and _IQR_NON_CI_RE.search(meta_ctx) and not re.search(r"9[059]%\s*CI", meta_ctx, re.I)))
+            if "," in sep and not (ci_lbl or re.search(r"\b(9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)s?|confidence intervals?)\b", full_ctx, re.I) or re.search(r"^[,;\s]*p(?:[- ]value)?\s*[=<]", local_post, re.I)):
+                continue
+
+            is_iqr = bool(_IQR_NON_CI_RE.search(local_pre) or (not ci_lbl and _IQR_NON_CI_RE.search(meta_ctx) and not re.search(r"9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)s?", meta_ctx, re.I)))
             is_ci = bool(
                 ci_lbl
                 or re.search(
-                    r"\b(9[059]%\s*(?:CI|CrI|UI)|confidence interval|AUROC|AUC|C[- ]statistic|C[- ]index|"
+                    r"\b(9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)s?|confidence intervals?|AUROC|AUC|C[- ]statistic|C[- ]index|"
                     r"hazard ratio|odds ratio|risk ratio|relative risk|\bHR\b|\bOR\b|\bRR\b|"
                     r"sensitivity|specificity|\bPPV\b|\bNPV\b|Brier)|\b(?:Se|Sp):",
                     full_ctx,
@@ -294,7 +300,7 @@ def audit_segments(
                     )
 
             # Determine active metric zone: take clause after last `;` or `, whereas` or `and ` in local_pre if it names a metric
-            clause_pre = re.split(r"(?:;|,\s*(?:whereas|while|and))", local_pre)[-1]
+            clause_pre = re.split(r"(?:;|,\s*(?:whereas|while|and)\b)", local_pre)[-1]
             zone = clause_pre[-60:] if re.search(r"[A-Za-z]{2,}", clause_pre[-60:]) else f"{stub} | {hdr}"
             check_zone = f"{stub} | {hdr} | {clause_pre[-60:]}"
             check_zone_no_ci = re.sub(r"9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)?", "", check_zone, flags=re.I)
@@ -420,5 +426,16 @@ def audit_segments(
                     ),
                     m.group(0),
                 )
+
+    recalc_findings, n_recalc = audit_inline_test_statistics(
+        file_path,
+        segments,
+        doc_finding_cls=DocFinding,
+    )
+    stats["test_stats_verified"] = n_recalc
+    for rf in recalc_findings:
+        if mode == "fast-gate" and rf.certainty != "DETERMINISTIC":
+            continue
+        findings.append(rf)
 
     return findings, stats

@@ -1,4 +1,4 @@
-# SciAudit (`v1.0.0-beta`)
+# SciAudit (`v1.0.1`)
 
 [English](README.md) | **简体中文**
 
@@ -43,65 +43,148 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ---
 
-## 快速上手（30 秒跑起来）
+## 零基础手把手使用指南（无需编程基础，3 分钟上手）
 
-仅需 **Python 3.10+** 与 **NumPy >= 1.24**。无需显卡、无需配置 API Key，扫描全程离线运行。
+不管您是准备投稿的硕博生、临床医生、湿实验研究者，还是需要核查稿件的审稿人与期刊编辑，都不需要阅读源码或编写配置。只要电脑里有 **Python 3.10 或更高版本**，无需独立显卡、无需申请任何大模型 API Key，**扫描全程 100% 本地断网离线运行——您的未发表手稿、患者数据表与代码绝不会离开本地电脑半步。**
 
-### 1. 安装
+### 第一步：安装环境（仅首次需要，约 1 分钟）
+
+1. 如果电脑尚未安装 Python，前往 [python.org](https://www.python.org/downloads/) 下载安装 Python 3.10+（**Windows 用户请在安装界面底部勾选 `Add python.exe to PATH`**；已安装 Anaconda / Miniconda 的用户可直接使用 Anaconda Prompt）。
+2. 打开终端（Windows 按 `Win + R` 输入 `powershell` 回车；macOS 打开「终端 / Terminal」），复制粘贴下面这一行命令并回车（一次性装好主程序、NumPy 与 PDF 解析支持，无需安装 Git）：
+
 ```bash
-# 方式 1：免 Git 直接一行安装（最适合没装 Git 的 Windows / Anaconda 用户）
-pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
+pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip" pdfplumber pypdf
+```
 
-# 方式 2：通过 Git 一行安装（请勿执行 `pip install sciaudit`，那是 PyPI 上的无关同名包）
-pip install "git+https://github.com/adahime/SciAudit.git"
+<details>
+<summary>其他安装方式（Git 安装 / 本地源码可编辑安装）</summary>
 
-# 方式 3：克隆到本地可编辑安装（推荐，同时包含内置的 advisory/ 公报与 tests/ 单元测试）
+```bash
+# 方式 B：通过 Git 安装（切勿执行 `pip install sciaudit`，那是 PyPI 上的无关同名旧包）
+pip install "git+https://github.com/adahime/SciAudit.git" pdfplumber pypdf
+
+# 方式 C：克隆完整仓库到本地安装（包含内置的 advisory/ 顶刊公报与 tests/ 测试集）
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
-pip install -e .
-
-# 可选：若系统未安装 `pdftotext` 且需要直接扫描 `.pdf` 论文/附录，可附加安装纯 Python PDF 解析后端
 pip install -e ".[pdf]"
 ```
-*(安装后直接输入 `sciaudit ...` 或 `python -m sciaudit ...` 均可；下方示例统一使用 `python -m sciaudit`，在 Windows、macOS 和 Linux 下都不挑 PATH 环境变量。)*
+</details>
 
-### 2. 扫描待审论文仓库、单个脚本、源数据附表或论文文档
-将目标路径指向**待核验的论文代码目录（如 `../paper-repo`）、单个 `.py`/`.R`/`.Rmd`/`.ipynb` 脚本、`.xlsx`/`.csv`/`.tsv` 源数据附表，或 `.xml`/`.nxml`/`.docx`/`.html`/`.pdf` 论文正文与静态附录（内置 `DOC-STAT-001`–`005` 表面统计公理核查）**：
-
-```bash
-# 首次快速体检：快筛模式（仅输出高确定性 P0 红灯告警）
-python -m sciaudit scan ../paper-repo --mode fast-gate
-
-# 投稿前自查 / 审稿细核：标准全召回模式 + 导出完整结构化 JSON 报告
-python -m sciaudit scan ../paper-repo --mode standard --out report.json
-
-# 论文未开源代码？直接传入出版商托管的 Excel/CSV 附表，或 JATS XML / DOCX / PDF 论文文档即可核验
-python -m sciaudit scan ../Source_Data_Fig2.xlsx
-python -m sciaudit scan ../manuscript_or_supplement.xml --mode fast-gate
-```
-
-> **小贴士：** 请将扫描路径指向**待核验的论文仓库、分析脚本、数据表或论文文档**（例如 `../paper-repo`），无需指向当前 `SciAudit` 工具目录本身。
-
-### 3. 手头暂时没有论文仓库？直接复制下面两条试手
-```bash
-# 方式 A：运行内置的 145 项单元测试，验证本地安装无误
-python -m unittest discover -s tests
-
-# 方式 B：拉取公开基准案例（Science 2020, CNS-01）到并列目录实战体验
-git clone --depth 1 https://github.com/emergent-epidemics/covid19_npi_china.git ../cns01_demo
-python -m sciaudit scan ../cns01_demo --mode fast-gate
-python advisory-2026-11-28/reproduce_3_exemplars.py --case CNS-01 --repo ../cns01_demo
-```
+> **命令调用小贴士：** 安装完成后，直接输入 `sciaudit <路径>` 或 `python -m sciaudit <路径>` 效果完全相同。如果在 Windows 下遇到提示 `'sciaudit' 不是内部或外部命令`，无需折腾环境变量，直接把下文的 `sciaudit` 换成 `python -m sciaudit` 即可顺畅运行。
 
 ---
 
-## 三种扫描模式怎么选
+### 第二步：日常最常用的四种核查方式
 
-| 模式 | 适用场景 | 实际行为（直白版） |
+SciAudit 会自动识别文件格式与所属学科，您不需要记忆复杂的学科参数，手头有什么材料就直接传什么路径。
+
+> **免打字技巧（直接拖拽文件）：** 在终端窗口里先敲入 `sciaudit `（注意末尾敲一个空格），然后用鼠标把电脑里的 **PDF 论文、Excel 表格、`.zip` 压缩包或整个文件夹直接拖进终端窗口**，文件路径会自动填好，按回车即可出结果！
+
+#### 场景 1：单审一篇论文文档（`.pdf` / `.docx` / `.xml` / `.html`）
+适合手头只有论文稿件、没有代码的情况。自动提取并独立复算正文里的 `t`、`F`、`χ²`、`Z`、`r`、`Q` 六类检验统计量与 P 值是否自洽（`DOC-STAT-006`），同时检查置信区间上下界写反、有界指标越界（如 AUROC > 1）、样本分子/分母与括号百分比算错等问题：
+```bash
+sciaudit "D:\论文自查\manuscript.pdf"
+```
+
+#### 场景 2：单审源数据表格（`.xlsx` / `.csv` / `.tsv`）
+即使论文不开源代码，只要期刊附带了 Source Data 表格即可直接核查（无需电脑安装 Excel 或 `pandas`），自动排查概率/P 值越界、零宽度假置信区间、未清除的公式报错符（`#REF!` / `#DIV/0!`）以及多工作表同模型数据前后矛盾：
+```bash
+sciaudit "D:\论文自查\Source_Data_Fig2.xlsx"
+```
+
+#### 场景 3：直接审未解压的补充材料压缩包（`.zip`）
+从期刊官网、Zenodo 或 GitHub 下载的补充材料包**无需手动解压**，直接传入 `.zip` 文件即可自动扫描压缩包内的代码、表格与论文文档，并在结果中清晰标出压缩包内的具体文件位置：
+```bash
+sciaudit "D:\Downloads\supplementary_code_and_data.zip"
+```
+
+#### 场景 4：全套稿件联合对账（论文 + 代码 + 源数据放进同一文件夹）
+推荐在投稿前终审或深度同行评审时使用。新建一个文件夹，把论文（PDF/Word/XML）、分析代码（Python/R/MATLAB/Stata/Jupyter）以及带表号的源数据表（如 `Source_Data_Table2.xlsx`）放在一起扫描：
+```bash
+sciaudit "D:\审稿复核\Submission_2026_08"
+```
+当这三类材料同处一个目录时，SciAudit 除分别核查外，还会自动开启**跨材料交叉对账**：
+- 若论文 Methods 明确声明按患者切分或折内插补，而代码实际使用了随机切分或切分前全量插补，自动触发 `CONTRACT-VIOLATION`；
+- 若论文正表 `Table 2` 报告的指标点估计或 95% 置信区间与源数据表 `Table 2` 对不上，自动触发 `TRI-MODAL-002`。
+
+---
+
+### 第三步：真实输出示例与报告逐行解读
+
+扫描通常在 0.5–3 秒内完成。下面展示两种典型屏幕输出，帮您一眼看懂每一行代表什么：
+
+#### 示例 A：未检出异常（干净通过）
+```text
+SciAudit v1.0.1 | Target: D:\论文自查\clean_study
+Active profiles : clinical
+Files scanned   : 6 (skipped: 0, ignored dirs: 0, runtime: 184.2 ms)
+Alerts          : 0 total (CRITICAL=0, HIGH=0, MEDIUM=0, LOW=0)
+Priority triage : P0=0, P1=0, P2=0 (high-confidence P0+P1=0)
+```
+看到 `Alerts : 0 total` 即表示在当前扫描范围内未发现机械性数据泄露或统计越界。
+
+#### 示例 B：检出具体问题（含代码数据泄露 + 论文正文 P 值复算矛盾）
+```text
+SciAudit v1.0.1 | Target: D:\审稿复核\Submission_2026_08
+Active profiles : clinical, doc_axioms
+Files scanned   : 4 (skipped: 0, ignored dirs: 0, runtime: 412.6 ms)
+Alerts          : 2 total (CRITICAL=2, HIGH=0, MEDIUM=0, LOW=0)
+Priority triage : P0=2, P1=0, P2=0 (high-confidence P0+P1=2)
+
+  [CRITICAL/P0] CORE-TAINT-001 (core): Pre-split preprocessing/resampling leakage before split boundary
+      at D:\审稿复核\Submission_2026_08\train_model.py (line 27)
+      `StandardScaler` was fitted/applied to `X_all` at line 24 BEFORE `train_test_split()` at line 27, leaking held-out statistics into training.
+
+  [CRITICAL/P0] DOC-STAT-006 (doc_axioms): Reported test statistic and p-value are mathematically inconsistent
+      at D:\审稿复核\Submission_2026_08\manuscript.pdf (page 7, line 14)
+      Reported `t(73) = -0.84, P = 0.0403` contradicts exact two-sided recalculation `P = 0.4037` (rounding-tolerant bounds: [0.4009, 0.4064]), flipping statistical significance at α = 0.05.
+```
+
+#### 怎么根据报警等级处理？
+
+| 屏幕标记 | 含义（直白解读） | 建议您的下一步动作 |
 |---|---|---|
-| `--mode fast-gate` *(别名 `strict-ci`)* | 期刊投稿初筛、大批量体检、CI 门禁 | 仅输出高确定性 P0 红灯，过滤探索性提示（在 1,200 个未见 Q1 仓库上约 94.8% 直接绿灯放行）。 |
-| `--mode standard` *(默认)* | 作者投稿前自查、同行评审逐项核对 | 启用当前学科全部规则（100% 召回），适合对照论文 Methods 正文逐行排查。 |
-| `--mode full` | 深度代码取证与历史脚本摸底 | 在 `standard` 基础上保留跨文件未调用函数、废弃类及内嵌第三方子目录中的告警，不做可达性剪枝。 |
+| **`[CRITICAL/P0]`** | **确定性硬伤**。数学公式算不拢（如 P 值差了一个数量级、置信区间反置）、切分前对全量数据做了预处理泄露、或同表号正表与源数据不一致。 | 直接看下一行 `at ... (line X / page X)` 指出的文件名与行号/页码，打开原文件核对，绝大多数情况下需要修正代码重跑或核改文内数字。 |
+| **`[HIGH/P1]`** | **高风险方法学疑点**。静态分析发现强烈疑似漏洞（例如纵向临床/多试次数据未见受试者级分组隔离、疑似用测试集挑选模型权重）。 | 翻到提示的具体代码行，结合论文 Methods 原文人工确认是否存在真实跨集混分或调参泄露。 |
+| **`[MEDIUM/P2]`** | **一般提示项**。探索性规则命中，可能受特殊实验设计影响。 | 赶时间初筛时可忽略；投稿前精细打磨代码时可顺带看一眼。 |
+
+---
+
+### 第四步：平时最实用的三个可选参数（与扫描模式选择）
+
+绝大多数日常场景直接运行 `sciaudit <路径>` 即可；如需进一步控制输出，只需记住以下三个常用后缀：
+
+```bash
+# 1. 快筛模式：只看铁证如山的 P0 硬伤，自动过滤全部 P1/P2 探索性提示（最适合审稿初筛）
+sciaudit "D:\审稿复核\Submission_2026_08" --mode fast-gate
+
+# 2. 保存详细报告：把每条报警的完整证据链保存为 JSON 文件留档
+sciaudit "D:\审稿复核\Submission_2026_08" --out audit_report.json
+
+# 3. 跳转看源码：导出 SARIF 报告，拖进安装了 SARIF Viewer 插件的 VS Code 即可点击报错直接跳到对应代码行
+sciaudit "D:\审稿复核\Submission_2026_08" --sarif audit_report.sarif
+```
+
+| 扫描模式 | 适用人群与场景 | 实际行为说明 |
+|---|---|---|
+| `--mode standard` *(默认)* | **论文作者投前自查、审稿人细审** | 启用对应学科全部检测规则（100% 召回），列出 `P0` 硬伤与 `P1`/`P2` 待核实疑点，方便逐行对照 Methods 排查。 |
+| `--mode fast-gate` *(别名 `strict-ci`)* | **期刊编辑初筛、大批量筛查、代码门禁** | 仅输出确定性 `P0` 硬伤，屏蔽探索性提示（在 1,200 个真实未见 Q1 仓库上约 94.8% 无打扰直接通过）。 |
+| `--mode full` | **深度代码取证与历史遗留仓库摸底** | 在 `standard` 基础上保留未调用的辅助函数及内嵌第三方子目录中的告警，不做调用链剪枝。 |
+
+---
+
+### 第五步：新手常见问题排障（FAQ）
+
+- **问：把未发表的在审论文或医院临床数据表喂给它安全吗？会不会后台上传？**
+  **答：完全安全。** SciAudit 只是本地静态分析脚本，不含任何联网遥测或大模型接口调用。您可以直接断开电脑 Wi-Fi / 网线运行，速度与结果分毫不差。
+- **问：提示 `No supported files were scanned`（扫描文件数为 0）是怎么回事？**
+  **答：** 最常见有两种原因：① 表格是二十年前的旧版 Excel 97–2003 `.xls` 格式——用 Excel 或 WPS 打开「另存为」现代 `.xlsx` 格式即可；② PDF 是纯图片影印件（鼠标无法选中文字）——需先做文字识别（OCR），或直接扫描原 Word `.docx` / `.xml` 稿件。
+- **问：手头暂时没有现成论文或代码包，怎么马上试一下装没装好？**
+  **答：** 如果克隆了本仓库源码，可运行 `python -m unittest discover -s tests` 跑一遍内置的 157 项自检测试；或者复制下面两行拉取公开顶刊案例（*Science* 2020, `CNS-01`）现场体验秒级检出效果：
+  ```bash
+  git clone --depth 1 https://github.com/emergent-epidemics/covid19_npi_china.git ../cns01_demo
+  python -m sciaudit scan ../cns01_demo --mode fast-gate
+  ```
 
 ---
 
@@ -138,7 +221,7 @@ python -m sciaudit scan ../paper-repo --profiles ./my_custom_profile.yaml
 | `geo_env_ts` | 气候、遥感、水文、生态与时间序列预测 | 忽略观测站点、流域或空间网格（`station_id`、`basin_id`）直接随机划分；时序穿越泄露（切分前在全序列上跑 `VMD`/`EMD`/`STL` 分解、随机打乱重叠滑动窗口）；测试集早停调参；水文与遥感物理边界越界（`NSE > 1`、`KGE > 1`、`NDVI` 超出 `[-1, 1]`、负降水或负径流）。 | Python、R、MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles geo_env_ts` |
 | `neuro_psych_econ` | 脑电/磁共振神经影像、心理学与计量经济学/因果推断 | 同一被试或面板个体（`subject_id`、`firm_id`）的多轮试次或面板期数跨集泄露；EEG/fMRI 预处理泄露；心理学报告统计量算术自洽核验（`GRIM`、`GRIMMER` 与 `statcheck` p 值重算）；计量面板与因果推断常见数据泄露模式。 | Python、R、Stata (`.do`)、MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
 | `ai_cv_nlp` | 深度学习、计算机视觉、NLP/大模型、图神经网络与语音 | 切分前做 `SMOTE`/过采样、全集拟合分词器或 `TF-IDF` 词表、离线图像或音频增强后再划分；拿测试集挑最佳权重或将验证集直接指向测试集（`val = test`）；跨集混入重复图文或音频克隆样本；评价指标越界（`BLEU`、`ROUGE`、`mIoU`、`Top-K`）。 | Python，外加 `.jsonl`/`.ndjson` 数据集文件 | `python -m sciaudit scan ../repo --profiles ai_cv_nlp` |
-| `physics_compmath` | 物理、天体物理、量子机器学习、分子动力学与 PDE/PINN | 同一条分子动力学轨迹的帧或同一天体源（`traj_id`、`gaia_id`）跨集泄露；PINN 与神经算子求解泄露；量子与 MCMC 约束违规（保真度超 1、负纠缠熵、`CHSH` 超出 Tsirelson 界 `2*sqrt(2)`）；基础物理定律违背（负开尔文温度、透射率或反照率越界、相对论速度 `|v/c| > 1`）。 | Python | `python -m sciaudit scan ../repo --profiles physics_compmath` |
+| `physics_compmath` | 物理、天体物理、量子机器学习、分子动力学与 PDE/PINN | 同一条分子动力学轨迹的帧或同一天体源（`traj_id`、`gaia_id`）跨集泄露；PINN 与神经算子求解泄露；量子与 MCMC 约束违规（保真度超 1、负纠缠熵、`CHSH` 超出 Tsirelson 界 `2*sqrt(2)`）；基础物理定律违背（负开尔文温度、透射率或反照率越界、相对论速度 `abs(v/c) > 1`）。 | Python | `python -m sciaudit scan ../repo --profiles physics_compmath` |
 
 ---
 
@@ -165,17 +248,20 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 ---
 
-## 核心架构 (`v1.0.0-beta`)
+## 核心架构 (`v1.0.1`)
 
-1. **模块化七大学科静态内核 (`sciaudit/`)：**
-   - 覆盖 `clinical`、`materials_chem`、`omics_bio`、`geo_env_ts`、`neuro_psych_econ`、`ai_cv_nlp` 与 `physics_compmath`，共拆分为 37 个职责清晰的独立子模块（单个领域子模块均不超过 1,850 行）。
+1. **模块化七大学科与文档静态内核 (`sciaudit/`)：**
+   - 覆盖 `clinical`、`materials_chem`、`omics_bio`、`geo_env_ts`、`neuro_psych_econ`、`ai_cv_nlp`、`physics_compmath` 与 `doc_axioms`，共拆分为 69 个模块化 Python 文件（全库单文件均严格低于 1,600 行，核心零重依赖，原生支持直接扫描 `.zip` 压缩包）。
    - 内置 `O(1)` 内存占用的流式 `ET.iterparse()` XML 解析器与分级 `.xlsx` 熔断保护（Fast-Gate 仓库扫描上限 `8 MB`，标准/独立源数据核验上限 `18 MB`），无需安装 `openpyxl` 或 `pandas` 即可直接解析多工作表 Excel/CSV。
-2. **声明式 YAML 规则引擎 (`sciaudit/core/rule_dsl.py` + `sciaudit/rules/`)：**
-   - 支持 `tabular_bound`、`ast_call`、函数级作用域 `source_sink`、`lang_pattern` 以及流敏感文件内 `lang_binding` 数据流规则（覆盖 Python、R、MATLAB、Stata——含不依赖特定变量名的 R 语言 `order()` 传入 `cor()` 追踪、循环 `set.seed()` 择优扫描、`exp(se)`/`exp(rmse)` 直接指数回算及标准差减常数检测）。
+2. **声明式 YAML 规则引擎与多语言结构化词法器 (`sciaudit/core/rule_dsl.py` + `sciaudit/core/script_ast.py`)：**
+   - 为 R、MATLAB、Stata 提供区分矩阵转置、跨行括号/续行拼接与块注释剥离的结构化词法与函数级作用域数据流追踪（`tabular_bound`、`ast_call`、`source_sink`、`lang_pattern`、`lang_binding`）。
    - 自动加载内置规则包（`scientific_axioms_builtin.yaml`、`ml_leakage_builtin.yaml`），并支持通过 `--rules` 挂载外部规则。
-3. **跨文件符号表 v2 (`sciaudit/core/symbol_table.py`) 与 AST 缓存 (`sciaudit/core/ast_utils.py`)：**
+3. **纯数学统计检验复算、方法契约证伪与三模态互证：**
+   - **论文表面统计与六大检验复算 (`DOC-STAT-001`–`006`)：** 支持 `.pdf`、`.xml`/`.nxml`/`.jats`、`.docx`、`.html`，内置无需 `scipy` 的纯标准库精确分布计算（`t`、`F`、`χ²`、`Q`、`Z`、`r` 尾概率复算与舍入区间保护）。
+   - **严格证伪导向的方法契约与锁表号三模态对账 (`sciaudit/core/contract.py` + `sciaudit/core/tri_modal.py`) 与 SARIF 2.1.0 (`--sarif`)：** 仅在代码/数据与论文方法声明发生确定性矛盾时触发 `CONTRACT-VIOLATION`，对明确共享表号的正文表格与源数据表执行点估计及置信区间对账（`TRI-MODAL-002`），并支持导出标准 SARIF 2.1.0 报告（`action.yml`）。
+4. **跨文件符号表 v2 (`sciaudit/core/symbol_table.py`) 与 AST 缓存 (`sciaudit/core/ast_utils.py`)：**
    - 追踪跨文件导入、类继承、`returns_split_tuple` / `returns_presplit_scaled` 函数摘要、`PROVEN_VAL` 与 `PROVEN_TEST` 语义消歧、配置开关及未引用第三方子仓库剪枝，大型多百文件仓库扫描提速 `6.7×`。
-4. **双阶段编辑部快筛 (`--mode fast-gate`，别名 `--mode strict-ci`)：**
+5. **双阶段编辑部快筛 (`--mode fast-gate`，别名 `--mode strict-ci`)：**
    - 显式呈现精确率—召回率权衡：`--mode fast-gate` 在执行前短路非确定性通道，对未见 Q1 仓库实现 **94.8%** 自动绿灯放行（误报量下降 `-91.0%`，野生盲测召回率 **51.9%** = `27 / 52`，受控精确率 **47.4%**）；`--mode standard` 则保留 **100.0% 召回率**（未见 Q1 盲测 `52 / 52`，归档集 `243 / 243`，中位耗时 `2.67s`），供逐行对照 Methods 深入复核。
 
 ---
@@ -184,9 +270,9 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 | 验证套件 | 结果 |
 |---|---|
-| 单元测试套件 (`tests/`) | **140 / 140 PASS**（`0` 失败；含无变量名硬编码 R 绑定、负对照及自扫守卫） |
+| 单元测试套件 (`tests/`) | **157 / 157 PASS**（`0` 失败；含 `DOC-STAT-006`、锁表号 `TRI-MODAL-002`、`.zip` 直扫、SARIF 与模块化门禁） |
 | 六大学科合成回归基准 (`benchmarks/run_*_benchmark.py`) | **2,400 / 2,400 (`F1 = 1.0000`, 0 FP, 0 FN)** |
-| 七大学科 + CNS 真实案例召回下限 (`standard`) | **209 / 209 + 34 / 34 = 243 / 243（100.0% 召回，0 崩溃）** |
+| 真实归档仓库回归基线 (`benchmarks/REGRESSION_BASELINE_v1.0.1.json`) | **257 / 257（100.0% 归档一致性，0 崩溃；53 个多语言仓库逐条差分 `336 vs 336 = 0 漂移`）** |
 | 1,200 个真实未见 Q1 仓库消融 (`standard` 模式) | **0 崩溃**，**`52 / 52`（100.0% 野生召回）**，**`86.7%`** 自动放行，误报 **`-61.0%`**，中位耗时 **`2.67s`** |
 | 1,200 个真实未见 Q1 仓库消融 (`fast-gate` / `strict-ci`) | **`94.8%`** 自动放行，误报 **`-91.0%`**，**`27 / 52`（51.9% 野生召回）**，**`47.4%`** 受控精确率 |
 

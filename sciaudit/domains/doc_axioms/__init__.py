@@ -159,6 +159,8 @@ def enrich_report_with_doc_axioms(
     *,
     profiles_arg: Any = "auto",
     mode: str = "standard",
+    tables: Any = None,
+    pre_gate_alerts: list[Alert] | None = None,
 ) -> Any:
     """Run DOC-STAT-* manuscript checks on auditable document files skipped by code/table passes."""
     if os.environ.get("SCIAUDIT_DISABLE_DOC_AXIOMS", "").strip().lower() in ("1", "true", "yes"):
@@ -180,6 +182,11 @@ def enrich_report_with_doc_axioms(
 
     pdf_ready = _has_pdf_backend()
     cand_skipped = list(getattr(report, "files_skipped", []) or [])
+    has_non_pdf_auditable = bool(getattr(report, "files_scanned", None)) or any(
+        Path(sp).suffix.lower() != ".pdf"
+        and is_auditable_manuscript_file(Path(sp), direct_target=False, rel_root=None if direct_doc_target else target_path)
+        for sp in cand_skipped
+    )
     doc_paths: list[Path] = []
     remaining_skipped: list[str] = []
     pdf_skipped_no_backend = 0
@@ -187,9 +194,9 @@ def enrich_report_with_doc_axioms(
         p = Path(sp)
         is_direct = direct_doc_target and (p.resolve() == target_path.resolve() if p.exists() else str(p) == str(target_path))
         if is_auditable_manuscript_file(p, direct_target=is_direct, rel_root=None if direct_doc_target else target_path):
-            # Inside mixed code repos without a PDF backend, skip stray plot/doc PDFs cleanly without noisy errors;
-            # direct single-PDF scans or explicit `--profiles doc_axioms` ALWAYS report missing-backend parse error.
-            if p.suffix.lower() == ".pdf" and not pdf_ready and not direct_doc_target and not explicit_doc_profile:
+            # Inside mixed repos containing code/tables/XML without a PDF backend, skip stray PDFs cleanly;
+            # PDF-only folders/files or explicit `--profiles doc_axioms` ALWAYS surface missing-backend error.
+            if p.suffix.lower() == ".pdf" and not pdf_ready and has_non_pdf_auditable and not direct_doc_target and not explicit_doc_profile:
                 pdf_skipped_no_backend += 1
                 remaining_skipped.append(sp)
                 continue
@@ -207,7 +214,9 @@ def enrich_report_with_doc_axioms(
         return report
 
     t0 = time.perf_counter()
+    norm_mode = mode.strip().lower()
     new_alerts: list[Alert] = []
+    doc_segments_list: list[tuple[Path, list[TextSegment]]] = []
     agg_stats = {
         "plugin_version": DOC_AXIOMS_VERSION,
         "documents_scanned": 0,
@@ -216,11 +225,16 @@ def enrich_report_with_doc_axioms(
         "bounded_metrics_verified": 0,
         "ratio_symmetries_verified": 0,
         "proportions_verified": 0,
+        "test_stats_verified": 0,
     }
 
     for dp in doc_paths:
         try:
-            findings, st = audit_document_file(dp, mode=mode)
+            segments = extract_document_segments(dp)
+            doc_segments_list.append((dp, segments))
+            findings, st = audit_segments(str(dp), segments, mode=norm_mode)
+            if norm_mode in ("fast-gate", "strict-ci"):
+                findings = [f for f in findings if f.certainty == "DETERMINISTIC"]
             agg_stats["documents_scanned"] += 1
             for k in (
                 "segments_inspected",
@@ -228,6 +242,7 @@ def enrich_report_with_doc_axioms(
                 "bounded_metrics_verified",
                 "ratio_symmetries_verified",
                 "proportions_verified",
+                "test_stats_verified",
             ):
                 agg_stats[k] += st.get(k, 0)
             for fd in findings:
@@ -243,12 +258,28 @@ def enrich_report_with_doc_axioms(
     if "doc_axioms" not in report.active_profiles:
         report.active_profiles = list(report.active_profiles) + ["doc_axioms"]
 
-    seen = {(a.rule_id, a.file, a.location, a.title) for a in report.alerts}
+    seen = {(a.rule_id, a.file, a.location, a.message) for a in report.alerts}
     for na in new_alerts:
-        key = (na.rule_id, na.file, na.location, na.title)
+        key = (na.rule_id, na.file, na.location, na.message)
         if key not in seen:
             seen.add(key)
             report.alerts.append(na)
+
+    # Zero-Config Tri-Modal Cross-Verification (Manuscript <-> Code <-> Source Data)
+    if doc_segments_list:
+        from ...core.tri_modal import run_tri_modal_cross_verification
+
+        t_tm = time.perf_counter()
+        run_tri_modal_cross_verification(
+            report,
+            doc_segments=doc_segments_list,
+            tables=list(tables or ()),
+            mode=norm_mode,
+            pre_gate_alerts=pre_gate_alerts,
+        )
+        tm_ms = (time.perf_counter() - t_tm) * 1000.0
+        report.module_runtimes_ms["tri_modal"] = round(tm_ms, 4)
+        dt_ms += tm_ms
 
     report.module_runtimes_ms["doc_axioms"] = round(dt_ms, 4)
     report.total_runtime_ms = float(report.total_runtime_ms) + dt_ms
