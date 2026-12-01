@@ -1,5 +1,11 @@
 # SciAudit (`v1.0.1`)
 
+[![SciAudit CI](https://github.com/adahime/SciAudit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adahime/SciAudit/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
+[![Dependencies](https://img.shields.io/badge/Dependencies-stdlib_%2B_NumPy-0f766e.svg)](pyproject.toml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24617211.svg)](https://doi.org/10.5281/zenodo.24617211)
+
 **English** | [简体中文](README_CN.md) | [Changelog](CHANGELOG.md)
 
 **Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
