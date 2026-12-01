@@ -28,11 +28,11 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and m
 - Writing your manuscript for you
 - Casting a spell on Reviewer #2, predicting lottery numbers, or auditing `SciAudit`'s own source tree
 
-### What's New in `v1.0.1` ([full changelog](CHANGELOG.md))
-- **Now scans `.zip` archives directly** — pass downloaded supplementary `.zip` bundles straight into `sciaudit` or `sciaudit profile` without extracting first.
-- **Now recalculates inline manuscript test statistics (`DOC-STAT-006`)** — verifies `t`, `F`, `χ²`, `Z`, `r`, and `Q` tests against reported *P*-values in `.pdf`, `.docx`, `.xml`, and `.html` files with zero `scipy` dependency.
-- **Now cross-checks papers, code, and Source Data together** — put a manuscript, scripts, and numbered Source Data sheets (`Source_Data_Table2`) in one folder to catch contradicted Methods claims and mismatched table CIs automatically.
-- **Broader file & IDE support** — handles UTF-16 `.tsv`/`.csv` tables, percentage CI rows, `--sarif` click-to-line reports, comment-safe `R`/`MATLAB`/`Stata` parsing, and a step-by-step guide for non-programmers below.
+### What's New in v1.0.1 ([full changelog](CHANGELOG.md))
+- Direct `.zip` archive scanning: pass downloaded supplementary `.zip` bundles straight into `sciaudit` or `sciaudit profile` without extracting first.
+- Inline manuscript test recalculation (`DOC-STAT-006`): verifies `t`, `F`, `χ²`, `Z`, `r`, and `Q` tests against reported P-values in `.pdf`, `.docx`, `.xml`, and `.html` files without `scipy`.
+- Cross-file checks for bundled submissions: put a manuscript, scripts, and numbered Source Data sheets (`Source_Data_Table2`) in one folder to catch contradicted Methods claims and mismatched table CIs automatically.
+- Broader format and IDE support: handles UTF-16 `.tsv`/`.csv` tables, percentage CI rows, `--sarif` click-to-line reports, comment-safe `R`/`MATLAB`/`Stata` parsing, and a step-by-step guide for non-programmers below.
 
 ---
 

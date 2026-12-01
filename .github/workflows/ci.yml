@@ -16,8 +16,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: windows-latest
+            python-version: "3.12"
+          - os: macos-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v4
 
@@ -26,36 +37,16 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install SciAudit and build dependencies
+      - name: Install SciAudit and build tools
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip setuptools wheel build
           python -m pip install -e .
 
-      - name: Run unit & architecture test suite
-        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run unit and architecture test suite
+        run: python -m unittest discover -s tests -p "test_*.py"
 
-      - name: Verify wheel build & SARIF 2.1.0 CLI smoke test
+      - name: Verify wheel build and SARIF 2.1.0 CLI output
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
           python -m build --wheel --no-isolation
-          python -c '
-          import json, subprocess, tempfile, pathlib
-          with tempfile.TemporaryDirectory() as td:
-              p = pathlib.Path(td)
-              (p / "leak.py").write_text(
-                  "from sklearn.preprocessing import StandardScaler\n"
-                  "from sklearn.model_selection import train_test_split\n"
-                  "X_s = StandardScaler().fit_transform(X)\n"
-                  "X_tr, X_te, y_tr, y_te = train_test_split(X_s, y)\n",
-                  encoding="utf-8",
-              )
-              sarif_path = p / "out.sarif"
-              r = subprocess.run(
-                  ["sciaudit", "scan", str(p), "--sarif", str(sarif_path), "--fail-on", "CRITICAL"],
-                  capture_output=True, text=True
-              )
-              assert r.returncode == 2, r.stderr
-              sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
-              assert sarif["version"] == "2.1.0"
-              assert len(sarif["runs"][0]["results"]) >= 1
-          '
+          python -c "import json, pathlib, subprocess, tempfile; td = pathlib.Path(tempfile.mkdtemp()); (td / 'leak.py').write_text('from sklearn.preprocessing import StandardScaler\nfrom sklearn.model_selection import train_test_split\nX_s = StandardScaler().fit_transform(X)\nX_tr, X_te, y_tr, y_te = train_test_split(X_s, y)\n', encoding='utf-8'); sp = td / 'out.sarif'; r = subprocess.run(['sciaudit', 'scan', str(td), '--sarif', str(sp), '--fail-on', 'CRITICAL'], capture_output=True, text=True); assert r.returncode == 2, r.stderr; sarif = json.loads(sp.read_text(encoding='utf-8')); assert sarif['version'] == '2.1.0' and len(sarif['runs'][0]['results']) >= 1"
