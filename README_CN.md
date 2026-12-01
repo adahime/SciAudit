@@ -7,8 +7,11 @@
 > **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
 
 > [!IMPORTANT]
-> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`——PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库：
+> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`——PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库（**无需安装 Git** 也可直接装）：
 > ```bash
+> # 免 Git 一行安装（推荐 Windows / Anaconda 用户）：
+> pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
+> # 或通过 Git 安装：
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
 
@@ -46,10 +49,13 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ### 1. 安装
 ```bash
-# 方式 1：直接从 GitHub 一行安装（请勿执行 `pip install sciaudit`，那是 PyPI 上的无关同名包）
+# 方式 1：免 Git 直接一行安装（最适合没装 Git 的 Windows / Anaconda 用户）
+pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
+
+# 方式 2：通过 Git 一行安装（请勿执行 `pip install sciaudit`，那是 PyPI 上的无关同名包）
 pip install "git+https://github.com/adahime/SciAudit.git"
 
-# 方式 2：克隆到本地可编辑安装（推荐，同时包含内置的 advisory/ 公报与 tests/ 单元测试）
+# 方式 3：克隆到本地可编辑安装（推荐，同时包含内置的 advisory/ 公报与 tests/ 单元测试）
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .
@@ -66,7 +72,7 @@ python -m sciaudit scan ../paper-repo --mode fast-gate
 # 投稿前自查 / 审稿细核：标准全召回模式 + 导出完整结构化 JSON 报告
 python -m sciaudit scan ../paper-repo --mode standard --out report.json
 
-# 论文未开源代码？直接传入出版商托管的 Excel 或 CSV 源数据附表即可核验
+# 论文未开源代码？直接传入出版商托管的 Excel 或 CSV 源数据附表即可核验（省略 scan 直接传路径也可）
 python -m sciaudit scan ../Source_Data_Fig2.xlsx
 ```
 
@@ -74,7 +80,7 @@ python -m sciaudit scan ../Source_Data_Fig2.xlsx
 
 ### 3. 手头暂时没有论文仓库？直接复制下面两条试手
 ```bash
-# 方式 A：运行内置的 140 项单元测试，验证本地安装无误
+# 方式 A：运行内置的 141 项单元测试，验证本地安装无误
 python -m unittest discover -s tests
 
 # 方式 B：拉取公开基准案例（Science 2020, CNS-01）到并列目录实战体验

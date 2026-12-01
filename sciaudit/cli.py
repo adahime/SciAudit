@@ -185,6 +185,28 @@ def _select_uncle_sam_banner() -> str:
     return _UNCLE_SAM_BRAILLE
 
 
+def _configure_stdio() -> None:
+    """Prevent UnicodeEncodeError crashes on legacy Windows GBK/CP1252 terminals."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(errors="replace")
+            except Exception:
+                pass
+
+
+def _safe_print(text: str, *, file=None) -> None:
+    """Print text safely even if stdout/stderr cannot encode certain Unicode glyphs."""
+    stream = sys.stdout if file is None else file
+    try:
+        print(text, file=stream)
+    except UnicodeEncodeError:
+        enc = getattr(stream, "encoding", None) or "utf-8"
+        safe = text.encode(enc, errors="replace").decode(enc, errors="replace")
+        print(safe, file=stream)
+
+
 def _format_text_summary(report_dict: dict) -> str:
     if report_dict.get("active_profiles") == ["self_guard"]:
         return "\n".join(
@@ -216,6 +238,24 @@ def _format_text_summary(report_dict: dict) -> str:
         lines.append(
             f"Methods Contract: {cv['status']} (checked={len(cv['checked_clauses'])}, violated={cv['n_violations']})"
         )
+
+    parse_errors = report_dict.get("parse_errors") or []
+    if parse_errors:
+        lines.append(f"Parse warnings  : {len(parse_errors)} file/stage error(s) — some inputs could not be read cleanly:")
+        for pe in parse_errors[:10]:
+            p_file = pe.get("file", "")
+            p_stage = pe.get("stage", "")
+            p_err = pe.get("error", "")
+            lines.append(f"  [PARSE_ERROR] ({p_stage}) {p_file}: {p_err}")
+        if len(parse_errors) > 10:
+            lines.append(f"  ... ({len(parse_errors) - 10} more parse warnings in JSON report)")
+
+    if s.get("files_scanned", 0) == 0:
+        lines.append("")
+        lines.append("[WARNING] No supported files were scanned (0 code/table files matched).")
+        lines.append("          Supported formats: .py, .ipynb, .R, .Rmd, .m, .do, .js, .ts, .xlsx, .csv, .tsv")
+        lines.append("          Unsupported formats (e.g. .pdf, .docx, legacy .xls) are skipped — convert .xls to .xlsx or point to the paper's code/Source Data folder.")
+
     alerts = report_dict.get("alerts", [])
     if alerts:
         lines.append("")
@@ -230,29 +270,58 @@ def _format_text_summary(report_dict: dict) -> str:
     return "\n".join(lines)
 
 
+def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
+    """Allow shorthand `sciaudit <existing_path> [opts]` by inserting `scan` automatically."""
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if (
+        raw
+        and raw[0] not in ("scan", "profile", "-h", "--help", "--version")
+        and not raw[0].startswith("-")
+        and Path(raw[0]).exists()
+    ):
+        return ["scan", *raw]
+    return raw
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _configure_stdio()
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(_normalize_argv(argv))
 
     if args.command == "profile":
-        det = profile_directory(
-            args.target,
-            recursive=not args.no_recursive,
-            include_tests=args.include_tests,
-        )
-        print(json.dumps(det.to_dict(), indent=2, ensure_ascii=False))
+        try:
+            det = profile_directory(
+                args.target,
+                recursive=not args.no_recursive,
+                include_tests=args.include_tests,
+            )
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            _safe_print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        _safe_print(json.dumps(det.to_dict(), indent=2, ensure_ascii=False))
         return 0
 
     if args.command == "scan":
-        report = audit_directory(
-            args.target,
-            profiles=args.profiles,
-            contract=args.contract,
-            recursive=not args.no_recursive,
-            include_tests=args.include_tests,
-            mode=args.mode,
-            custom_rules=args.rules,
-        )
+        if args.rules:
+            for rp in args.rules:
+                rp_path = Path(rp)
+                if not rp_path.is_file():
+                    _safe_print(f"Error: custom rules file not found: {rp}", file=sys.stderr)
+                    return 1
+        try:
+            report = audit_directory(
+                args.target,
+                profiles=args.profiles,
+                contract=args.contract,
+                recursive=not args.no_recursive,
+                include_tests=args.include_tests,
+                mode=args.mode,
+                custom_rules=args.rules,
+            )
+        except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+            _safe_print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
         report_json = report.to_json(indent=2)
         if args.out:
             out_path = Path(args.out)
@@ -260,11 +329,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             out_path.write_text(report_json, encoding="utf-8")
 
         if args.emit_json:
-            print(report_json)
+            _safe_print(report_json)
         else:
-            print(_format_text_summary(report.to_dict()))
+            _safe_print(_format_text_summary(report.to_dict()))
             if args.out:
-                print(f"\nReport written to: {args.out}")
+                _safe_print(f"\nReport written to: {args.out}")
+
+        is_self_guard = report.active_profiles == ["self_guard"]
+        if not is_self_guard:
+            if len(report.files_scanned) == 0:
+                return 1
+            if Path(args.target).is_file() and report.parse_errors:
+                return 1
 
         if args.fail_on and report.alerts:
             if args.fail_on == "ANY":

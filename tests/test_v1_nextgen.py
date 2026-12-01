@@ -597,6 +597,105 @@ class TestV1NextGenArchitecture(unittest.TestCase):
             self.assertEqual(rc_self, 0)
             self.assertIn("I WANT YOU", buf.getvalue())
 
+    def test_cli_encoding_safety_gbk_csv_parse_warnings_and_friendly_errors(self) -> None:
+        """Verify GBK/CP1252 stdout safety, GB18030 CSV decoding, no silent false greens, and clean errors."""
+        import io
+        import os
+        import subprocess
+        from contextlib import redirect_stderr, redirect_stdout
+        from sciaudit.cli import main as cli_main
+        from sciaudit.io_utils import peek_table_headers, read_delimited_with_raw
+
+        repo_root = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. Chinese Excel/WPS GB18030 CSV must decode cleanly (no latin-1 mojibake!)
+            gbk_csv = root / "wps_gbk.csv"
+            gbk_csv.write_bytes("患者编号,敏感度,特异度,p_value\n1,0.85,0.92,1.45\n".encode("gb18030"))
+            rows, _ = read_delimited_with_raw(gbk_csv)
+            self.assertEqual(rows[0][:3], ["患者编号", "敏感度", "特异度"])
+            hdrs = peek_table_headers(gbk_csv)
+            self.assertIn("患者编号", hdrs)
+
+            # 2. Windows GBK & CP1252 console must NEVER crash with UnicodeEncodeError on R², †, •, 中文, Δ, ≤
+            sym_csv = root / "table_R\xb2_\u2020_\u2022.csv"
+            sym_csv.write_text(
+                "Model,p_value,CI_low,CI_high\nA,1.50,0.90,0.70\nB,0.03,0.80,0.90\n",
+                encoding="utf-8",
+            )
+            env_gbk = os.environ.copy()
+            env_gbk["PYTHONUTF8"] = "0"
+            env_gbk["PYTHONIOENCODING"] = "gbk"
+            p_gbk = subprocess.run(
+                [sys.executable, "-m", "sciaudit", "scan", str(sym_csv)],
+                cwd=str(repo_root),
+                env=env_gbk,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(p_gbk.returncode, 0, msg=p_gbk.stderr.decode("gbk", errors="replace"))
+            self.assertNotIn(b"UnicodeEncodeError", p_gbk.stderr)
+            self.assertIn(b"CORE-STAT-001", p_gbk.stdout)
+
+            cp_csv = root / "临床数据_\u0394_\u2264.csv"
+            cp_csv.write_text(
+                "Model,p_value,CI_low,CI_high\nA,1.50,0.90,0.70\nB,0.03,0.80,0.90\n",
+                encoding="utf-8",
+            )
+            env_cp = os.environ.copy()
+            env_cp["PYTHONUTF8"] = "0"
+            env_cp["PYTHONIOENCODING"] = "cp1252"
+            p_cp = subprocess.run(
+                [sys.executable, "-m", "sciaudit", "scan", str(cp_csv)],
+                cwd=str(repo_root),
+                env=env_cp,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(p_cp.returncode, 0, msg=p_cp.stderr.decode("cp1252", errors="replace"))
+            self.assertNotIn(b"UnicodeEncodeError", p_cp.stderr)
+
+            # 3. Corrupted .xlsx single file -> displays Parse warnings AND exits 1 (no silent false green!)
+            bad_xlsx = root / "corrupted.xlsx"
+            bad_xlsx.write_bytes(b"NOT A VALID ZIP / ENCRYPTED OLE2 HEADER")
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc_bad = cli_main(["scan", str(bad_xlsx)])
+            self.assertEqual(rc_bad, 1)
+            self.assertIn("Parse warnings", out_buf.getvalue())
+            self.assertIn("[PARSE_ERROR]", out_buf.getvalue())
+
+            # 4. Unsupported .pdf single file -> displays unsupported format warning AND exits 1
+            pdf_f = root / "paper.pdf"
+            pdf_f.write_bytes(b"%PDF-1.4 fake")
+            out_buf, err_buf = io.StringIO(), io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc_pdf = cli_main(["scan", str(pdf_f)])
+            self.assertEqual(rc_pdf, 1)
+            self.assertIn("No supported files were scanned", out_buf.getvalue())
+
+            # 5. Friendly 1-line errors (no Traceback!) for missing path, typo profile, bad contract, missing --rules
+            for bad_argv in (
+                ["scan", str(root / "does_not_exist")],
+                ["scan", str(sym_csv), "--profiles", "clincal"],
+                ["scan", str(sym_csv), "--contract", str(root / "no_contract.json")],
+                ["scan", str(sym_csv), "--rules", str(root / "no_rules.yaml")],
+            ):
+                out_buf, err_buf = io.StringIO(), io.StringIO()
+                with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                    rc_err = cli_main(bad_argv)
+                self.assertEqual(rc_err, 1, msg=f"Expected rc=1 for {bad_argv}")
+                self.assertIn("Error:", err_buf.getvalue())
+                self.assertNotIn("Traceback", err_buf.getvalue())
+
+            # 6. Shorthand `sciaudit <existing_file>` works without typing `scan`
+            out_buf = io.StringIO()
+            with redirect_stdout(out_buf):
+                rc_short = cli_main([str(sym_csv)])
+            self.assertEqual(rc_short, 0)
+            self.assertIn("CORE-STAT-001", out_buf.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

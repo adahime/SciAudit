@@ -7,8 +7,11 @@
 > **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
 
 > [!IMPORTANT]
-> **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit` — the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent, multi-language (`Python`, `R`, `MATLAB`, `Stata`, and `.xlsx`/`.csv` Source Data) analyzer with no affiliation to that package. Install this project directly from GitHub:
+> **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit` — the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent, multi-language (`Python`, `R`, `MATLAB`, `Stata`, and `.xlsx`/`.csv` Source Data) analyzer with no affiliation to that package. Install this project directly from GitHub (works even without `git` installed):
 > ```bash
+> # No Git required:
+> pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
+> # Or via Git:
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
 
@@ -46,10 +49,13 @@ Requires **Python 3.10+** and **NumPy >= 1.24** only. No GPU, no API keys, and n
 
 ### 1. Install
 ```bash
-# Option 1: Direct one-line install from GitHub (do NOT use `pip install sciaudit`, which is an unrelated PyPI package)
+# Option 1 (no Git required — easiest for Windows / Anaconda users):
+pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
+
+# Option 2: Direct install via Git (do NOT use `pip install sciaudit`, which is an unrelated PyPI package)
 pip install "git+https://github.com/adahime/SciAudit.git"
 
-# Option 2: Local editable install (recommended if you also want the bundled advisory/ and tests/ files)
+# Option 3: Local editable install (recommended if you also want the bundled advisory/ and tests/ files)
 git clone https://github.com/adahime/SciAudit.git
 cd SciAudit
 pip install -e .
@@ -66,7 +72,7 @@ python -m sciaudit scan ../paper-repo --mode fast-gate
 # Deeper author/reviewer check: full recall + save structured JSON report
 python -m sciaudit scan ../paper-repo --mode standard --out report.json
 
-# Closed-code paper? Pass a supplementary Excel or CSV workbook directly!
+# Closed-code paper? Pass a supplementary Excel or CSV workbook directly (shorthand without `scan` also works!)
 python -m sciaudit scan ../Source_Data_Fig2.xlsx
 ```
 
@@ -74,7 +80,7 @@ python -m sciaudit scan ../Source_Data_Fig2.xlsx
 
 ### 3. Don't have a paper repo handy? Try these two commands right now
 ```bash
-# Option A: Run all 140 built-in unit tests to verify your local setup
+# Option A: Run all 141 built-in unit tests to verify your local setup
 python -m unittest discover -s tests
 
 # Option B: Clone an open flagship benchmark (Science 2020, CNS-01) into a sibling folder and audit it

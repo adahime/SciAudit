@@ -479,6 +479,23 @@ def _detect_delimiter(sample_text: str, suffix: str) -> str:
         return ","
 
 
+def _decode_text_bytes(raw_bytes: bytes, *, chunk_prefix: bool = False) -> str:
+    """Decode text bytes using utf-8-sig -> gb18030 -> latin-1 (preserving Chinese Excel/WPS CSVs)."""
+    candidates = ("utf-8-sig", "gb18030")
+    for enc in candidates:
+        try:
+            return raw_bytes.decode(enc)
+        except UnicodeDecodeError:
+            if chunk_prefix and len(raw_bytes) > 4:
+                # A fixed-size prefix read may cut a multi-byte UTF-8 or GB18030 char in half.
+                for trim in (1, 2, 3):
+                    try:
+                        return raw_bytes[:-trim].decode(enc)
+                    except UnicodeDecodeError:
+                        continue
+    return raw_bytes.decode("latin-1")
+
+
 def peek_table_headers(path: str | Path, max_bytes: int = 16384) -> list[str]:
     """Fast header-only peek for CSV/TSV/XLSX used by the 0.05s Repo DNA Auto-Profiler."""
     p = Path(path)
@@ -488,10 +505,7 @@ def peek_table_headers(path: str | Path, max_bytes: int = 16384) -> list[str]:
         if ext in (".csv", ".tsv"):
             with p.open("rb") as fh:
                 chunk = fh.read(max_bytes)
-            try:
-                text = chunk.decode("utf-8-sig", errors="ignore")
-            except Exception:
-                text = chunk.decode("latin-1", errors="ignore")
+            text = _decode_text_bytes(chunk, chunk_prefix=True)
             sep = _detect_delimiter(text, ext)
             reader = csv.reader(io.StringIO(text), delimiter=sep)
             checked = 0
@@ -535,10 +549,7 @@ def read_delimited_with_raw(
     """Read a CSV/TSV file into typed rows and raw string rows."""
     p = Path(path)
     raw_bytes = p.read_bytes()
-    try:
-        text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw_bytes.decode("latin-1")
+    text = _decode_text_bytes(raw_bytes)
 
     sep = delimiter or _detect_delimiter(text[:8192], p.suffix)
     reader = csv.reader(io.StringIO(text), delimiter=sep)
@@ -930,10 +941,7 @@ def read_code_file(path: str | Path) -> CodeDocument:
     p = Path(path)
     ext = p.suffix.lower()
     raw_bytes = p.read_bytes()
-    try:
-        text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw_bytes.decode("latin-1")
+    text = _decode_text_bytes(raw_bytes)
 
     if ext == ".ipynb":
         nb = json.loads(text)
