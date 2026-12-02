@@ -1,6 +1,6 @@
 """APA & Biomedical Inline Test-Statistic Recalculator (`sciaudit.domains.doc_axioms.stat_recalc`).
 
-Brings full R `statcheck`-class capability natively into SciAudit (`DOC-STAT-006`)
+Performs deterministic inline test-statistic and p-value recalculation natively in SciAudit (`DOC-STAT-006`)
 using pure-stdlib exact distributions (`sciaudit.core.stat_distributions`):
 
   - Supported test families:

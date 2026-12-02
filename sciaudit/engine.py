@@ -45,7 +45,7 @@ from .types import (
     TableData,
 )
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 _SCIAUDIT_PKG_DIR: Path = Path(__file__).resolve().parent
 _SCIAUDIT_REPO_ROOT: Path | None = (
@@ -105,6 +105,7 @@ _DETERMINISTIC_RULE_IDS: frozenset[str] = frozenset(
         "STAT-006",
         "CORE-STAT-001",
         "CORE-STAT-003",
+        "CORE-STAT-006",
         "CONTRACT-VIOLATION",
         "DOC-STAT-001",
         "DOC-STAT-002",
@@ -290,8 +291,9 @@ def _resolve_profiles(
 
 def _should_suppress_alert(alert: Alert, suppress_rules: Sequence[Any]) -> bool:
     """Check whether an alert is suppressed by declarative profile suppress_rules."""
-    # Always-on hard mathematical domain invariants (STAT-006) are NEVER suppressed.
-    if alert.rule_id.upper() == "STAT-006":
+    # Always-on hard mathematical & formula invariants (STAT-006 / P0 CORE-STAT-006) are NEVER suppressed.
+    rid_up = alert.rule_id.upper()
+    if rid_up == "STAT-006" or (rid_up == "CORE-STAT-006" and alert.priority == "P0"):
         return False
     haystack = f"{alert.title} {alert.message} {alert.evidence}"
     haystack_low = haystack.lower()

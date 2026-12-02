@@ -57,6 +57,12 @@ _STATEFUL_PREPROCESSORS: frozenset[str] = frozenset(
         "TargetEncoder",
         "TfidfVectorizer",
         "CountVectorizer",
+        "HashingVectorizer",
+        "TfidfTransformer",
+        "DictVectorizer",
+        "Imputer",
+        "DataFrameMapper",
+        "FeatureAgglomeration",
     }
 )
 
@@ -930,7 +936,7 @@ def _scan_callable_for_presplit_fit(
                 cname = _get_call_name(call)
                 if (
                     not guarded
-                    and cname in ("fit", "fit_transform", "fit_resample")
+                    and cname in ("fit", "fit_transform", "fit_resample", "fit_sample")
                     and not _is_inside_pipeline(parent_map, call)
                 ):
                     t_cls = _resolve_local_preproc(call)
@@ -941,6 +947,21 @@ def _scan_callable_for_presplit_fit(
                         ):
                             found = (t_cls, getattr(call, "lineno", getattr(stmt, "lineno", 1)))
                             return
+                if not guarded and not _is_inside_pipeline(parent_map, call):
+                    from .taint_column_flow import _is_functional_preproc_call, _expr_reduction_sources
+                    fn_pre = _is_functional_preproc_call(call)
+                    if fn_pre and call.args:
+                        arg0_names = _collect_names_and_attrs(call.args[0])
+                        if not any(_TRAIN_VAR_RE.search(n) or _CALL_TRAIN_ARG_RE.search(n) for n in arg0_names):
+                            found = (fn_pre, getattr(call, "lineno", getattr(stmt, "lineno", 1)))
+                            return
+                    if cname == "fillna":
+                        red = _expr_reduction_sources(call)
+                        if red is not None:
+                            rmeth, rsrcs = red
+                            if not any(_TRAIN_VAR_RE.search(n) or _CALL_TRAIN_ARG_RE.search(n) for n in rsrcs):
+                                found = (f"fillna({rmeth})", getattr(call, "lineno", getattr(stmt, "lineno", 1)))
+                                return
                 # Follow 1-hop unconditional self.<helper>() calls inside __init__
                 if (
                     not guarded

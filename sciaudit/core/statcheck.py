@@ -36,6 +36,7 @@ import numpy as np
 
 from ..io_utils import read_tables
 from ..types import Alert, Priority, TableData
+from .xlsx_formulas import audit_xlsx_live_formulas
 
 from .statcheck_extract import (
     _INLINE_CI_RE,
@@ -1163,6 +1164,8 @@ def audit_table_stats(
         suppress_rules=suppress_rules,
         alerts=alerts,
     )
+    f_alerts, p4_diag = audit_xlsx_live_formulas(table)
+    alerts.extend(f_alerts)
 
     diagnostics: dict[str, Any] = {
         "table_name": table.name,
@@ -1170,6 +1173,7 @@ def audit_table_stats(
         **p2_diag,
         **p1_diag,
         **p3_diag,
+        **p4_diag,
     }
     return alerts, diagnostics
 

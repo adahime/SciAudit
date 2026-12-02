@@ -739,7 +739,7 @@ def audit_npe_table_arithmetic(table: TableData) -> list[Alert]:
                 module=MODULE_NAME,
                 severity="CRITICAL" if has_dec_err else "HIGH",
                 priority="P0" if has_dec_err else "P1",
-                title="statcheck p-value contradiction against reported test statistic & df",
+                title="Recalculated p-value contradiction against reported test statistic & df",
                 message=(
                     f"Found {len(statcheck_violations)} severe test-statistic vs p-value contradiction(s) in `{table.name}` "
                     f"(e.g., row {ex['row']}: {ex['stat_kind']}={ex['stat_val']}, df={ex['df']}, "

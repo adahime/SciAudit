@@ -1,4 +1,4 @@
-# SciAudit (`v1.0.1`)
+# SciAudit (`v1.1.0`)
 
 [![SciAudit CI](https://github.com/adahime/SciAudit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adahime/SciAudit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -34,11 +34,10 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and m
 - Writing your manuscript for you
 - Casting a spell on Reviewer #2, predicting lottery numbers, or auditing `SciAudit`'s own source tree
 
-### What's New in v1.0.1 ([full changelog](CHANGELOG.md))
-- Direct `.zip` archive scanning: pass downloaded supplementary `.zip` bundles straight into `sciaudit` or `sciaudit profile` without extracting first.
-- Inline manuscript test recalculation (`DOC-STAT-006`): verifies `t`, `F`, `χ²`, `Z`, `r`, and `Q` tests against reported P-values in `.pdf`, `.docx`, `.xml`, and `.html` files without `scipy`.
-- Cross-file checks for bundled submissions: put a manuscript, scripts, and numbered Source Data sheets (`Source_Data_Table2`) in one folder to catch contradicted Methods claims and mismatched table CIs automatically.
-- Broader format and IDE support: handles UTF-16 `.tsv`/`.csv` tables, percentage CI rows, `--sarif` click-to-line reports, comment-safe `R`/`MATLAB`/`Stata` parsing, and a step-by-step guide for non-programmers below.
+### What's New in v1.1.0 ([full changelog](CHANGELOG.md))
+- Live `.xlsx` formula auditing (`CORE-STAT-006`): verifies underlying spreadsheet formulas against cached display values and flags truncated or drifted summary ranges without extra dependencies.
+- Deeper DataFrame and helper taint tracking: catches pre-split leakage routed through column slices, `concat` pipelines, and wrapper functions while keeping row-wise transforms clean.
+- Multi-group cohort count checks (`DOC-STAT-005`), plus full `v1.0.1` `.zip` direct scanning, `DOC-STAT-006` test recalculation, and `--sarif` click-to-line support.
 
 ---
 
@@ -127,7 +126,7 @@ A typical scan finishes in 0.5–3 seconds. Here is what both a clean pass and a
 
 #### Example A — Clean Pass (`0` Alerts)
 ```text
-SciAudit v1.0.1 | Target: D:\Papers\clean_study
+SciAudit v1.1.0 | Target: D:\Papers\clean_study
 Active profiles : clinical
 Files scanned   : 6 (skipped: 0, ignored dirs: 0, runtime: 184.2 ms)
 Alerts          : 0 total (CRITICAL=0, HIGH=0, MEDIUM=0, LOW=0)
@@ -137,7 +136,7 @@ Priority triage : P0=0, P1=0, P2=0 (high-confidence P0+P1=0)
 
 #### Example B — Flagged Submission (Code Leakage + Manuscript *P*-Value Mismatch)
 ```text
-SciAudit v1.0.1 | Target: D:\Review\Submission_Bundle
+SciAudit v1.1.0 | Target: D:\Review\Submission_Bundle
 Active profiles : clinical, doc_axioms
 Files scanned   : 4 (skipped: 0, ignored dirs: 0, runtime: 412.6 ms)
 Alerts          : 2 total (CRITICAL=2, HIGH=0, MEDIUM=0, LOW=0)
@@ -192,7 +191,7 @@ sciaudit "D:\Review\Submission_Bundle" --sarif audit_report.sarif
 - **Why did SciAudit say `No supported files were scanned`?**
   Two common causes: (1) Legacy Excel 97–2003 `.xls` binary files — open the file in Excel/LibreOffice and **Save As `.xlsx`**; (2) Scanned image-only PDFs with no selectable text layer — run OCR first or scan the original `.docx` / `.xml` manuscript.
 - **Don't have a paper repository handy right now? Test your installation in 10 seconds:**
-  If you cloned this repository, run `python -m unittest discover -s tests` to execute all 157 built-in tests, or audit an open flagship benchmark (*Science* 2020, `CNS-01`):
+  If you cloned this repository, run `python -m unittest discover -s tests` to execute all 169 built-in tests, or audit an open flagship benchmark (*Science* 2020, `CNS-01`):
   ```bash
   git clone --depth 1 https://github.com/emergent-epidemics/covid19_npi_china.git ../cns01_demo
   python -m sciaudit scan ../cns01_demo --mode fast-gate
@@ -231,7 +230,7 @@ python -m sciaudit scan ../paper-repo --profiles ./my_custom_profile.yaml
 | `materials_chem` | Materials science, cheminformatics, QSAR/ADMET, catalysis & crystals | Random splits leaking the same molecule, Murcko scaffold, polymorph, or formula (`SMILES`, `InChI`, `mp_id`) across train and test; pre-split global scaling or descriptor selection; test-set tuning/early stopping; and impossible physical values (negative band gap, density, cell volume, or >100% efficiency) while allowing valid negative quantities like formation energy and `logP`. | Python | `python -m sciaudit scan ../repo --profiles materials_chem` |
 | `omics_bio` | Single-cell RNA-seq, bulk multi-omics, GWAS/EWAS, proteomics & bio-sequences | Cells or samples from the same donor/patient (`donor_id`, TCGA ID) split across train and test; pre-split batch correction (supervised `ComBat` with outcome covariates, `Harmony`, `Seurat` integration); full-cohort DEG/volcano feature pre-screening; and homologous or duplicate biological sequences across train/test splits. | Python, R, plus paired `.fasta`/`.fa`/`.faa`/`.fna` sequence files | `python -m sciaudit scan ../repo --profiles omics_bio` |
 | `geo_env_ts` | Climate, remote sensing, hydrology, ecology & time-series forecasting | Random splits ignoring spatial stations, watersheds, or tiles (`station_id`, `basin_id`); temporal look-ahead leakage (pre-split `VMD`/`EMD`/`STL` decomposition, shuffled rolling windows); test-set early stopping/tuning; and hydrological or physical bound violations (`NSE > 1`, `KGE > 1`, `NDVI` outside `[-1, 1]`, negative rainfall/runoff). | Python, R, MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles geo_env_ts` |
-| `neuro_psych_econ` | EEG/MEG/fMRI neuroimaging, psychology & econometrics / causal inference | Repeated trials, runs, or panel periods from the same participant or entity (`subject_id`, `firm_id`) leaking across splits; EEG/fMRI preprocessing leakage; psychology statistical arithmetic consistency (`GRIM`, `GRIMMER`, and `statcheck` p-value recalculation); and econometric panel/causal-inference leakage patterns. | Python, R, Stata (`.do`), MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
+| `neuro_psych_econ` | EEG/MEG/fMRI neuroimaging, psychology & econometrics / causal inference | Repeated trials, runs, or panel periods from the same participant or entity (`subject_id`, `firm_id`) leaking across splits; EEG/fMRI preprocessing leakage; psychology statistical arithmetic consistency (discrete-scale mean/SD granularity and exact test-statistic p-value recalculation); and econometric panel/causal-inference leakage patterns. | Python, R, Stata (`.do`), MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
 | `ai_cv_nlp` | Deep learning, computer vision, NLP/LLMs, GNNs & speech/audio ML | Pre-split `SMOTE`/oversampling, full-corpus tokenizer or `TF-IDF` vocabulary fitting, and offline image/audio augmentation before splitting; test-set checkpoint selection or `val = test` aliasing; duplicate text/image/audio clones across splits; and out-of-range metrics (`BLEU`, `ROUGE`, `mIoU`, `Top-K`). | Python, plus `.jsonl`/`.ndjson` dataset files | `python -m sciaudit scan ../repo --profiles ai_cv_nlp` |
 | `physics_compmath` | Physics, astrophysics, quantum ML (QML), molecular dynamics & PDE/PINNs | Frames from the same MD trajectory or astronomical source (`traj_id`, `gaia_id`) split across train and test; PINN and neural-operator PDE leakage; quantum/MCMC violations (fidelity > 1, negative entanglement entropy, `CHSH` exceeding Tsirelson's bound `2*sqrt(2)`); and broken physical laws (negative Kelvin temperature, transmittance/albedo out of bounds, `abs(v/c) > 1`). | Python | `python -m sciaudit scan ../repo --profiles physics_compmath` |
 
@@ -260,11 +259,11 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 ---
 
-## Architecture (`v1.0.1`)
+## Architecture (`v1.1.0`)
 
 1. **Modular 7-Discipline + Document Static Kernel (`sciaudit/`):**
-   - Covers `clinical`, `materials_chem`, `omics_bio`, `geo_env_ts`, `neuro_psych_econ`, `ai_cv_nlp`, `physics_compmath`, and `doc_axioms` across 69 modular Python files (every `.py` file strictly under 1,600 LOC, zero heavy dependencies; supports direct `.zip` archive scanning).
-   - Streaming O(1)-memory `ET.iterparse()` XML parser with tiered `.xlsx` circuit breakers (`8 MB` in Fast-Gate for raw repo matrices; `18 MB` in Standard/standalone Source-Data mode) inspects multi-sheet `.xlsx` / `.csv` tables directly without `openpyxl` or `pandas`.
+   - Covers `clinical`, `materials_chem`, `omics_bio`, `geo_env_ts`, `neuro_psych_econ`, `ai_cv_nlp`, `physics_compmath`, and `doc_axioms` across 71 modular Python files (every `.py` file strictly under 1,600 LOC, zero heavy dependencies; supports direct `.zip` archive scanning).
+   - Streaming O(1)-memory `ET.iterparse()` XML parser with tiered `.xlsx` circuit breakers (`8 MB` in Fast-Gate for raw repo matrices; `18 MB` in Standard/standalone Source-Data mode) inspects multi-sheet `.xlsx` / `.csv` tables and live spreadsheet formulas (`CORE-STAT-006`) directly without `openpyxl` or `pandas`.
 2. **Declarative YAML Rule Engine & Multi-Language Structural Lexer (`sciaudit/core/rule_dsl.py` + `sciaudit/core/script_ast.py`):**
    - Transpose-safe, block-comment-aware multi-line statement & lexical function-scope parser for R, MATLAB, and Stata alongside Python AST analysis (`tabular_bound`, `ast_call`, function-scoped `source_sink`, `lang_pattern`, and `lang_binding` dataflow rules).
    - Auto-loads built-in YAML rule packs (`scientific_axioms_builtin.yaml`, `ml_leakage_builtin.yaml`) alongside user-supplied `--rules` packs.
@@ -282,7 +281,7 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 | Benchmark Suite | Result |
 |---|---|
-| Unit Test Suite (`tests/`) | **157 / 157 PASS** (`0` failures; includes `DOC-STAT-006`, table-locked `TRI-MODAL-002`, `.zip` scan, SARIF & modularity guards) |
+| Unit Test Suite (`tests/`) | **169 / 169 PASS** (`0` failures; includes `CORE-STAT-006` live `.xlsx` formulas, column/helper taint, `DOC-STAT-006`, `TRI-MODAL-002`, `.zip` scan, SARIF & modularity guards) |
 | Synthetic 6-Discipline Regression (`benchmarks/run_*_benchmark.py`) | **2,400 / 2,400 (`F1 = 1.0000`, 0 FP, 0 FN)** |
 | Archived Real-World Vault Regression (`benchmarks/REGRESSION_BASELINE_v1.0.1.json`) | **257 / 257 (100.0% archived parity, 0 crashes; 53-vault multi-language diff `336 vs 336 = 0 drift`)** |
 | Live 1,200-Repo Q1 Ablation (`standard` mode, pre-short-circuit) | **0 crashes**, **`52 / 52` (100.0% wild recall)**, **`86.7%`** auto-clear, FP alerts **`-61.0%`**, **`2.67s`** median latency |

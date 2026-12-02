@@ -93,6 +93,12 @@ from .taint_helpers import (
     _direct_calls_in_stmt,
     _check_fixed_seed_loop,
 )
+from .taint_column_flow import (
+    _collect_splitting_callables,
+    _expr_reduction_sources,
+    _extract_container_target_keys,
+    apply_column_and_concat_assignment_rules,
+)
 
 
 @dataclass
@@ -109,6 +115,16 @@ class _TaintState:
     best_flag_test_tainted: dict[str, tuple[list[str], int]] = field(default_factory=dict)
     permuted_vars: dict[str, int] = field(default_factory=dict)
     permuted_subsets: dict[str, tuple[str, int]] = field(default_factory=dict)
+    pipeline_objs: dict[str, str] = field(default_factory=dict)
+    search_cv_objs: set[str] = field(default_factory=set)
+    custom_class_objs: dict[str, str] = field(default_factory=dict)
+    split_source_vars: set[str] = field(default_factory=set)
+    train_fitted_vars: dict[str, tuple[str, int]] = field(default_factory=dict)
+    reduction_stats: dict[str, tuple[str, set[str], int]] = field(default_factory=dict)
+    file_test_vars: set[str] = field(default_factory=set)
+    combined_train_test_vars: set[str] = field(default_factory=set)
+    contaminated_combined_vars: dict[str, tuple[str, int]] = field(default_factory=dict)
+    cv_fold_idx_vars: set[str] = field(default_factory=set)
     split_seen_line: int | None = None
     in_loop: bool = False
     loop_depth: int = 0
@@ -134,6 +150,16 @@ class _TaintState:
             best_flag_test_tainted={},
             permuted_vars=dict(self.permuted_vars),
             permuted_subsets=dict(self.permuted_subsets),
+            pipeline_objs=dict(self.pipeline_objs),
+            search_cv_objs=set(self.search_cv_objs),
+            custom_class_objs=dict(self.custom_class_objs),
+            split_source_vars=set(self.split_source_vars),
+            train_fitted_vars=dict(self.train_fitted_vars),
+            reduction_stats=dict(self.reduction_stats),
+            file_test_vars=set(self.file_test_vars),
+            combined_train_test_vars=set(self.combined_train_test_vars),
+            contaminated_combined_vars=dict(self.contaminated_combined_vars),
+            cv_fold_idx_vars=set(),
             split_seen_line=None,
             in_loop=False,
             loop_depth=0,
@@ -163,6 +189,16 @@ class _TaintState:
             ),
             permuted_vars=self.permuted_vars,
             permuted_subsets=self.permuted_subsets,
+            pipeline_objs=self.pipeline_objs,
+            search_cv_objs=self.search_cv_objs,
+            custom_class_objs=self.custom_class_objs,
+            split_source_vars=self.split_source_vars,
+            train_fitted_vars=self.train_fitted_vars,
+            reduction_stats=self.reduction_stats,
+            file_test_vars=self.file_test_vars,
+            combined_train_test_vars=self.combined_train_test_vars,
+            contaminated_combined_vars=self.contaminated_combined_vars,
+            cv_fold_idx_vars=self.cv_fold_idx_vars,
             split_seen_line=self.split_seen_line,
             in_loop=self.in_loop if in_loop is None else in_loop,
             loop_depth=self.loop_depth if loop_depth is None else loop_depth,
@@ -198,6 +234,8 @@ class _TaintScanner:
         )
         self.splitter_vars = self._collect_module_facts()
         self.fitting_callables = _collect_fitting_callables(tree, parent_map, self.splitter_vars)
+        self.splitting_funcs, self.splitting_methods = _collect_splitting_callables(tree, self.splitter_vars)
+        self.splitting_classes = {cls_name for (cls_name, _) in self.splitting_methods}
 
     def _emit(
         self,
@@ -503,7 +541,16 @@ class _TaintScanner:
                 and _is_camel_class_name(assign_value.func.id)
                 else ""
             )
-            if _VAL_ALIAS_TARGET_RE.match(tgt_name) and not (
+            is_mask_filtered_valid = (
+                tgt_name.lower().startswith("valid_")
+                and isinstance(assign_value, ast.Subscript)
+                and any(
+                    tok in n.lower()
+                    for n in _collect_names(assign_value.slice)
+                    for tok in ("mask", "isnan", "isfinite", "finite", "nonpad", "non_pad")
+                )
+            )
+            if _VAL_ALIAS_TARGET_RE.match(tgt_name) and not is_mask_filtered_valid and not (
                 tgt_name.lower() == "valid" and not isinstance(assign_value, (ast.Name, ast.Subscript))
             ):
                 direct_test_src = [
@@ -581,17 +628,30 @@ class _TaintScanner:
                     state.val_tainted.add(elts[1].id)
                 if isinstance(elts[-1], ast.Name):
                     state.test_tainted[elts[-1].id] = f"random_split@line{lineno}"
-        elif self.symbol_table is not None:
+        elif (
+            isinstance(assign_value.func, ast.Attribute)
+            and isinstance(assign_value.func.value, ast.Name)
+            and assign_value.func.value.id in state.custom_class_objs
+        ):
+            c_cls = state.custom_class_objs[assign_value.func.value.id]
+            minfo = self.splitting_methods.get((c_cls, cname))
+            if minfo is not None and minfo.returns_split and len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)):
+                elts = raw_targets[0].elts
+                if len(elts) >= 2 and isinstance(elts[0], ast.Name) and isinstance(elts[-1], ast.Name):
+                    state.train_tainted.add(elts[0].id)
+                    if _VAL_ALIAS_TARGET_RE.match(elts[-1].id):
+                        state.val_tainted.add(elts[-1].id)
+                    else:
+                        state.test_tainted[elts[-1].id] = f"{c_cls}.{cname}@line{lineno}"
+        if self.symbol_table is not None and cname not in ("train_test_split", "random_split"):
             fsum = self.symbol_table.lookup_summary(self.doc.path, assign_value)
             if fsum is not None:
                 if (
                     fsum.returns_presplit_scaled
-                    and state.split_seen_line is None
-                    and not state.in_loop
                     and not _is_inside_pipeline(self.parent_map, assign_value)
                     and not _call_site_is_train_or_disabled(assign_value, state.train_tainted)
                 ):
-                    for tkey in assign_target_keys:
+                    for tkey in (assign_target_keys or _extract_container_target_keys(raw_targets)):
                         state.pre_split_vars[tkey] = (
                             f"{fsum.name}() ({fsum.returns_presplit_scaled})",
                             lineno,
@@ -643,6 +703,27 @@ class _TaintScanner:
         if assign_value is None:
             return
 
+        container_target_keys = _extract_container_target_keys(raw_targets)
+        effective_targets = assign_target_keys or container_target_keys
+        rhs_all_refs = _collect_names_and_self_attrs(assign_value)
+        is_actual_split_rhs = isinstance(assign_value, ast.Call) and _is_actual_split_call(
+            assign_value, self.splitter_vars
+        )
+        if assign_target_keys and not container_target_keys and not is_actual_split_rhs:
+            has_pre_ref = any(r in state.pre_split_vars for r in rhs_all_refs)
+            has_tr_fit_ref = any(r in state.train_fitted_vars for r in rhs_all_refs)
+            has_comb_ref = any(r in state.contaminated_combined_vars for r in rhs_all_refs)
+            for tkey in assign_target_keys:
+                if tkey not in rhs_all_refs:
+                    if not has_pre_ref:
+                        state.pre_split_vars.pop(tkey, None)
+                        state.pre_split_meta.pop(tkey, None)
+                    if not has_tr_fit_ref:
+                        state.train_fitted_vars.pop(tkey, None)
+                    if not has_comb_ref:
+                        state.contaminated_combined_vars.pop(tkey, None)
+                        state.combined_train_test_vars.discard(tkey)
+
         self._handle_val_alias_and_split_unpack(
             raw_targets, assign_target_keys, assign_value, lineno, state
         )
@@ -652,54 +733,70 @@ class _TaintScanner:
             if cname in _STATEFUL_PREPROCESSORS and not _is_inside_pipeline(self.parent_map, assign_value):
                 for tkey in assign_target_keys:
                     state.preprocessors[tkey] = cname
+                    state.fitted_pre_split_objs.pop(tkey, None)
 
             if (
                 isinstance(assign_value.func, ast.Name)
                 and cname in self.fitting_callables
-                and state.split_seen_line is None
-                and not state.in_loop
                 and not _is_inside_pipeline(self.parent_map, assign_value)
                 and not _call_site_is_train_or_disabled(assign_value, state.train_tainted)
             ):
-                fc = self.fitting_callables[cname]
-                label = (
-                    f"{fc.name}.__init__ ({fc.transformer})"
-                    if fc.kind == "class"
-                    else f"{fc.name}() ({fc.transformer})"
-                )
-                meta = {
-                    "callable": fc.name,
-                    "callable_kind": fc.kind,
-                    "callable_fit_line": fc.fit_line,
-                    "inner_transformer": fc.transformer,
-                }
-                for tkey in assign_target_keys:
-                    state.pre_split_vars[tkey] = (label, lineno)
-                    state.pre_split_meta[tkey] = meta
+                arg_refs = _collect_names(assign_value) - {cname}
+                if not any(
+                    n in state.train_tainted or n in state.cv_fold_idx_vars or _TRAIN_VAR_RE.search(n)
+                    for n in arg_refs
+                ):
+                    fc = self.fitting_callables[cname]
+                    label = (
+                        f"{fc.name}.__init__ ({fc.transformer})"
+                        if fc.kind == "class"
+                        else f"{fc.name}() ({fc.transformer})"
+                    )
+                    meta = {
+                        "callable": fc.name,
+                        "callable_kind": fc.kind,
+                        "callable_fit_line": fc.fit_line,
+                        "inner_transformer": fc.transformer,
+                    }
+                    for tkey in effective_targets:
+                        state.pre_split_vars[tkey] = (label, lineno)
+                        state.pre_split_meta[tkey] = meta
 
             if _is_permutation_call(assign_value):
                 for tname in assign_targets:
                     state.permuted_vars[tname] = lineno
 
-            if cname in ("fit_transform", "fit_resample", "fit", "transform") and not _is_inside_pipeline(
+            if cname in ("fit_transform", "fit_resample", "fit_sample", "fit", "transform") and not _is_inside_pipeline(
                 self.parent_map, assign_value
             ):
                 t_cls = self._resolve_preprocessor(assign_value, state)
+                is_pipe_obj = False
                 recv_name = ""
                 if isinstance(assign_value.func, ast.Attribute):
                     if isinstance(assign_value.func.value, ast.Name):
                         recv_name = assign_value.func.value.id
                     else:
                         recv_name = _get_self_attr_key(assign_value.func.value)
+                if not t_cls and recv_name in state.pipeline_objs and cname == "fit_transform":
+                    t_cls = state.pipeline_objs[recv_name]
+                    is_pipe_obj = True
                 arg0 = assign_value.args[0] if assign_value.args else None
                 arg0_names = _collect_names(arg0) if arg0 is not None else set()
                 arg0_test = self._expr_is_test_tainted(arg0, state) if arg0 is not None else []
                 arg0_is_train = any(
-                    n in state.train_tainted or _TRAIN_VAR_RE.search(n) for n in arg0_names
+                    n in state.train_tainted or n in state.cv_fold_idx_vars or _TRAIN_VAR_RE.search(n)
+                    for n in arg0_names
+                )
+                arg0_is_comb = any(
+                    n in state.combined_train_test_vars or n in state.contaminated_combined_vars
+                    for n in arg0_names
                 )
 
-                if t_cls and cname in ("fit_transform", "fit_resample", "fit"):
-                    if arg0_test and not arg0_is_train:
+                if t_cls and cname in ("fit_transform", "fit_resample", "fit_sample", "fit"):
+                    if arg0_is_comb:
+                        for tkey in effective_targets:
+                            state.contaminated_combined_vars[tkey] = (f"{t_cls}.{cname}", lineno)
+                    elif arg0_test and not arg0_is_train:
                         self._emit(
                             "CORE-TAINT-002",
                             "CRITICAL",
@@ -710,14 +807,17 @@ class _TaintScanner:
                             lineno,
                             {"transformer": t_cls, "method": cname, "test_vars": arg0_test},
                         )
-                    elif state.split_seen_line is None and not arg0_is_train and not state.in_loop:
-                        for tkey in assign_target_keys:
+                    elif not arg0_is_train:
+                        for tkey in effective_targets:
                             state.pre_split_vars[tkey] = (t_cls, lineno)
-                        if cname == "fit" and recv_name:
+                        if cname == "fit" and recv_name and not is_pipe_obj:
                             state.fitted_pre_split_objs[recv_name] = (t_cls, ",".join(sorted(arg0_names)), lineno)
-                    elif cname == "fit_transform" and arg0_is_train:
-                        for tkey in assign_target_keys:
-                            state.pre_split_vars[tkey] = (t_cls, lineno)
+                    elif arg0_is_train:
+                        if recv_name:
+                            state.fitted_pre_split_objs.pop(recv_name, None)
+                        if cname in ("fit_transform", "fit_resample", "fit_sample") and not (arg0_names & state.cv_fold_idx_vars):
+                            for tkey in effective_targets:
+                                state.train_fitted_vars[tkey] = (t_cls, lineno)
                 elif cname == "transform" and recv_name in state.fitted_pre_split_objs:
                     f_cls, f_arg, f_line = state.fitted_pre_split_objs[recv_name]
                     if arg0_is_train or arg0_test:
@@ -732,43 +832,29 @@ class _TaintScanner:
                             {"transformer": f_cls, "fit_line": f_line, "fit_arg": f_arg},
                         )
                     else:
-                        for tkey in assign_target_keys:
+                        for tkey in effective_targets:
                             state.pre_split_vars[tkey] = (f_cls, f_line)
 
-            if cname == "fillna" and state.split_seen_line is None and not state.in_loop:
-                call_attrs = _collect_names_and_attrs(assign_value)
-                if call_attrs & {"mean", "median", "mode"}:
-                    recv_names = (
-                        _collect_names(assign_value.func.value)
-                        if isinstance(assign_value.func, ast.Attribute)
-                        else set()
-                    )
-                    if not any(n in state.train_tainted or _TRAIN_VAR_RE.search(n) for n in recv_names):
-                        for tkey in assign_target_keys:
-                            state.pre_split_vars[tkey] = ("DataFrame.fillna(mean/median)", lineno)
+        apply_column_and_concat_assignment_rules(
+            self, raw_targets, assign_target_keys, effective_targets, assign_value, lineno, state, is_actual_split_rhs
+        )
 
-        if state.split_seen_line is None and not state.in_loop and state.pre_split_vars:
-            is_actual_split_rhs = isinstance(assign_value, ast.Call) and _is_actual_split_call(
-                assign_value, self.splitter_vars
-            )
-            if not is_actual_split_rhs:
-                rhs_keys = _collect_names_and_self_attrs(assign_value)
-                rhs_has_train = any(
-                    k in state.train_tainted or _TRAIN_VAR_RE.search(k) for k in rhs_keys
-                )
-                if not rhs_has_train:
-                    pre_hits = [k for k in sorted(rhs_keys) if k in state.pre_split_vars]
-                    if pre_hits:
-                        src_k = pre_hits[0]
-                        for tkey in assign_target_keys:
-                            if (
-                                tkey not in state.pre_split_vars
-                                and not _TRAIN_VAR_RE.search(tkey)
-                                and not _TEST_VAR_RE.search(tkey)
-                            ):
-                                state.pre_split_vars[tkey] = state.pre_split_vars[src_k]
-                                if src_k in state.pre_split_meta:
-                                    state.pre_split_meta[tkey] = state.pre_split_meta[src_k]
+        if not is_actual_split_rhs and effective_targets and state.pre_split_vars:
+            rhs_has_real_train = any(k in state.train_tainted for k in rhs_all_refs)
+            if not rhs_has_real_train:
+                pre_hits = [k for k in sorted(rhs_all_refs) if k in state.pre_split_vars]
+                if pre_hits:
+                    src_k = pre_hits[0]
+                    is_ds_wrap = isinstance(assign_value, ast.Call) and _get_call_name(assign_value) in self.splitting_classes
+                    for tkey in effective_targets:
+                        if (
+                            tkey not in state.pre_split_vars
+                            and (is_ds_wrap or not _TRAIN_VAR_RE.search(tkey))
+                            and not _TEST_VAR_RE.search(tkey)
+                        ):
+                            state.pre_split_vars[tkey] = state.pre_split_vars[src_k]
+                            if src_k in state.pre_split_meta:
+                                state.pre_split_meta[tkey] = state.pre_split_meta[src_k]
 
         if isinstance(assign_value, ast.Subscript) and isinstance(assign_value.value, ast.Name):
             base_name = assign_value.value.id
@@ -861,7 +947,27 @@ class _TaintScanner:
             if cname == "shuffle" and call.args and isinstance(call.args[0], ast.Name):
                 state.permuted_vars[call.args[0].id] = cline
 
-            if cname in ("fit", "fit_transform", "fit_resample") and not _is_inside_pipeline(self.parent_map, call):
+            if cname in ("append", "extend") and isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name):
+                arg_refs = set()
+                for a in call.args:
+                    arg_refs |= _collect_names_and_self_attrs(a)
+                pre_in_arg = [k for k in sorted(arg_refs) if k in state.pre_split_vars]
+                if pre_in_arg:
+                    state.pre_split_vars[call.func.value.id] = state.pre_split_vars[pre_in_arg[0]]
+
+            if cname == "fillna" and any(kw.arg == "inplace" and _is_constant_true(kw.value) for kw in call.keywords):
+                if isinstance(call.func, ast.Attribute):
+                    inplace_tgts = _extract_assign_target_keys([call.func.value]) or _extract_container_target_keys([call.func.value])
+                    red_in = _expr_reduction_sources(call)
+                    stat_in = [n for n in _collect_names(call) if n in state.reduction_stats]
+                    if inplace_tgts and (red_in is not None or stat_in):
+                        for tkey in inplace_tgts:
+                            if tkey in state.combined_train_test_vars:
+                                state.contaminated_combined_vars[tkey] = ("DataFrame.fillna(inplace_combined_stat)", cline)
+                            elif tkey not in state.train_tainted and tkey not in state.test_tainted:
+                                state.pre_split_vars[tkey] = ("DataFrame.fillna(inplace_stat)", cline)
+
+            if cname in ("fit", "fit_transform", "fit_resample", "fit_sample") and not _is_inside_pipeline(self.parent_map, call):
                 t_cls = self._resolve_preprocessor(call, state)
                 recv_name = ""
                 if isinstance(call.func, ast.Attribute):
@@ -887,14 +993,10 @@ class _TaintScanner:
                             cline,
                             {"transformer": t_cls, "method": cname, "test_vars": arg0_test},
                         )
-                    elif (
-                        cname == "fit"
-                        and state.split_seen_line is None
-                        and not arg0_is_train
-                        and not state.in_loop
-                        and recv_name
-                    ):
+                    elif cname == "fit" and not arg0_is_train and not state.in_loop and recv_name:
                         state.fitted_pre_split_objs[recv_name] = (t_cls, ",".join(sorted(arg0_names)), cline)
+                    elif cname == "fit" and arg0_is_train and recv_name:
+                        state.fitted_pre_split_objs.pop(recv_name, None)
 
             if cname == "delete" and len(call.args) >= 2:
                 full_fn = _get_full_attr_name(call.func).lower()
@@ -937,11 +1039,39 @@ class _TaintScanner:
                                 },
                             )
 
+            if cname in ("cross_val_score", "cross_validate", "cross_val_predict") and len(call.args) >= 2:
+                cv_data_test = self._expr_is_test_tainted(call.args[1], state)
+                if cv_data_test:
+                    self._emit(
+                        "CORE-TAINT-002",
+                        "HIGH",
+                        "P1",
+                        "Cross-validation fitted directly on held-out test split",
+                        f"`{cname}()` at {self.doc.format_location(cline)} fits cross-validation folds directly "
+                        f"on test-tainted data {', '.join(cv_data_test)}.",
+                        cline,
+                        {"func": cname, "test_vars": cv_data_test},
+                    )
+
             is_actual_split = _is_actual_split_call(call, self.splitter_vars)
-            if not is_actual_split and self.symbol_table is not None:
-                fsum_sp = self.symbol_table.lookup_summary(self.doc.path, call)
-                if fsum_sp is not None and fsum_sp.returns_split_tuple:
+            is_helper_split = False
+            if not is_actual_split:
+                if isinstance(call.func, ast.Name) and cname in self.splitting_funcs:
                     is_actual_split = True
+                    is_helper_split = True
+                elif (
+                    isinstance(call.func, ast.Attribute)
+                    and isinstance(call.func.value, ast.Name)
+                    and call.func.value.id in state.custom_class_objs
+                ):
+                    c_cls = state.custom_class_objs[call.func.value.id]
+                    if (c_cls, cname) in self.splitting_methods:
+                        is_actual_split = True
+                        is_helper_split = True
+                elif self.symbol_table is not None:
+                    fsum_sp = self.symbol_table.lookup_summary(self.doc.path, call)
+                    if fsum_sp is not None and fsum_sp.returns_split_tuple:
+                        is_actual_split = True
             if is_actual_split:
                 if state.split_seen_line is None:
                     state.split_seen_line = cline
@@ -950,7 +1080,15 @@ class _TaintScanner:
                     used_keys |= _collect_names_and_self_attrs(a)
                 for kw in call.keywords:
                     used_keys |= _collect_names_and_self_attrs(kw.value)
+                if is_helper_split and isinstance(call.func, ast.Attribute):
+                    used_keys |= _collect_names_and_self_attrs(call.func.value)
+                if cname == "train_test_split":
+                    for a in call.args:
+                        if isinstance(a, ast.Name):
+                            state.split_source_vars.add(a.id)
                 leaked = [(v, state.pre_split_vars[v]) for v in sorted(used_keys) if v in state.pre_split_vars]
+                if not leaked and (cname in ("train_test_split", "random_split") or is_helper_split):
+                    leaked = [(v, state.train_fitted_vars[v]) for v in sorted(used_keys) if v in state.train_fitted_vars]
                 if leaked:
                     vname, (tname, tline) = leaked[0]
                     ev: dict[str, Any] = {
@@ -999,9 +1137,54 @@ class _TaintScanner:
                             {"func": cname, "keyword": kw.arg, "test_vars": test_hits},
                         )
 
+            if cname == "fit" and isinstance(call.func, ast.Attribute) and call.args:
+                arg0_fit = call.args[0]
+                fit_names = _collect_names_and_self_attrs(arg0_fit)
+                comb_fit = [n for n in sorted(fit_names) if n in state.contaminated_combined_vars]
+                if comb_fit and not self._resolve_preprocessor(call, state):
+                    c_var = comb_fit[0]
+                    c_reason, c_line = state.contaminated_combined_vars[c_var]
+                    self._emit(
+                        "CORE-TAINT-001",
+                        "HIGH",
+                        "P1",
+                        "Model trained on slice of jointly preprocessed train+test concatenation",
+                        f"`{c_reason}` at {self.doc.format_location(c_line)} computed statistics across concatenated "
+                        f"train+test data before slicing `{c_var}` for `.fit()` at {self.doc.format_location(cline)}.",
+                        cline,
+                        {"transformer": c_reason, "variable": c_var, "transform_line": c_line},
+                    )
+                if state.in_loop and isinstance(arg0_fit, ast.Subscript) and isinstance(arg0_fit.value, ast.Name):
+                    base_mat = arg0_fit.value.id
+                    if base_mat in state.train_fitted_vars and (_collect_names(arg0_fit.slice) & state.cv_fold_idx_vars):
+                        tf_cls, tf_line = state.train_fitted_vars[base_mat]
+                        self._emit(
+                            "CORE-TAINT-001",
+                            "HIGH",
+                            "P1",
+                            "Preprocessor fitted on full training matrix before inner CV fold split",
+                            f"`{tf_cls}` was fitted on `{base_mat}` at {self.doc.format_location(tf_line)} "
+                            f"before inner cross-validation fold indexing at {self.doc.format_location(cline)}.",
+                            cline,
+                            {"transformer": tf_cls, "variable": base_mat, "transform_line": tf_line},
+                        )
+
             if cname == "fit" and isinstance(call.func, ast.Attribute):
-                recv = _get_full_attr_name(call.func.value).lower()
-                if any(k in recv for k in ("grid", "random", "search", "tuner", "bayes", "optuna")):
+                recv_raw = _get_full_attr_name(call.func.value)
+                recv = recv_raw.lower()
+                if recv_raw in state.search_cv_objs or any(k in recv for k in ("grid", "random", "search", "tuner", "bayes", "optuna")):
+                    if call.args and isinstance(call.args[0], ast.Name) and call.args[0].id in state.split_source_vars:
+                        sp_parent = call.args[0].id
+                        self._emit(
+                            "CORE-TAINT-001",
+                            "HIGH",
+                            "P1",
+                            "Hyperparameter search fitted on unsplit full dataset alongside train/test split",
+                            f"`{recv_raw}.fit({sp_parent})` at {self.doc.format_location(cline)} tunes hyperparameters "
+                            f"on full dataset `{sp_parent}` alongside a train/test split.",
+                            cline,
+                            {"receiver": recv_raw, "variable": sp_parent},
+                        )
                     test_hits = []
                     for a in call.args:
                         test_hits.extend(self._expr_is_test_tainted(a, state))
@@ -1093,6 +1276,16 @@ class _TaintScanner:
                 iter_test_hits = self._expr_is_test_tainted(stmt.iter, state)
                 iter_names = _collect_names_and_self_attrs(stmt.iter)
                 for_targets = _extract_assign_targets([stmt.target])
+                if (
+                    isinstance(stmt.target, (ast.Tuple, ast.List))
+                    and len(for_targets) in (2, 3)
+                    and (
+                        bool(iter_names & self.splitter_vars)
+                        or (isinstance(stmt.iter, ast.Call) and _is_actual_split_call(stmt.iter, self.splitter_vars))
+                        or (isinstance(stmt.iter, ast.Call) and _get_call_name(stmt.iter) in _SPLIT_FUNCS)
+                    )
+                ):
+                    state.cv_fold_idx_vars.update(for_targets)
                 if iter_test_hits:
                     for tname in for_targets:
                         state.test_tainted[tname] = f"iter_of:{iter_test_hits[0]}"
@@ -1190,6 +1383,8 @@ class _TaintScanner:
                 tuple(cond_cmp_test_hits) if cond_cmp_test_hits else state.enclosing_test_cmp_vars
             )
             if stmt.orelse:
+                orig_pre = dict(state.pre_split_vars)
+                orig_meta = dict(state.pre_split_meta)
                 body_flags = dict(state.best_flag_test_tainted)
                 else_flags = dict(state.best_flag_test_tainted)
                 state.split_seen_line = self._analyze_block(
@@ -1199,10 +1394,18 @@ class _TaintScanner:
                         enclosing_test_cmp_vars=child_enclosing_cmp,
                     ),
                 )
+                body_pre = dict(state.pre_split_vars)
+                body_meta = dict(state.pre_split_meta)
+                state.pre_split_vars.clear()
+                state.pre_split_vars.update(orig_pre)
+                state.pre_split_meta.clear()
+                state.pre_split_meta.update(orig_meta)
                 state.split_seen_line = self._analyze_block(
                     stmt.orelse,
                     state.share_for_child_block(best_flag_test_tainted=else_flags),
                 )
+                state.pre_split_vars.update(body_pre)
+                state.pre_split_meta.update(body_meta)
                 joined_flags: dict[str, tuple[list[str], int]] = {}
                 for fk in set(body_flags) | set(else_flags):
                     if fk in body_flags and fk in else_flags:

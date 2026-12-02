@@ -20,6 +20,9 @@ import numpy as np
 from .types import CodeDocument, TableData
 
 _CELL_REF_RE = re.compile(r"^([A-Za-z]+)(\d+)$")
+_FORMULA_QUOTE_OR_REF_RE = re.compile(
+    r'"(?:""|[^"])*"|\'(?:\'\'|[^\'])*\'|(?<![A-Za-z0-9_.$\\])(\$?)([A-Za-z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(!.])'
+)
 _INT_RE = re.compile(r"^[+-]?\d+$")
 _FLOAT_RE = re.compile(r"^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$")
 
@@ -170,14 +173,43 @@ def _resolve_sheet_targets(zf: zipfile.ZipFile) -> list[tuple[str, str]]:
     return sheets
 
 
-def _parse_xlsx_sheet_with_rownums(
+def _shift_excel_formula(formula: str, d_row: int, d_col: int) -> str:
+    """Shift relative A1 cell references in an OOXML shared formula by `(d_row, d_col)`."""
+    if d_row == 0 and d_col == 0:
+        return formula
+
+    def _repl(m: re.Match[str]) -> str:
+        col_abs, col_let, row_abs, row_str = m.group(1), m.group(2), m.group(3), m.group(4)
+        if col_let is None or row_str is None:
+            return m.group(0)
+        c_idx = col_letters_to_index(col_let)
+        r_num = int(row_str)
+        if c_idx < 0 or c_idx > 16383 or r_num < 1 or r_num > 1048576:
+            return m.group(0)
+        new_c = c_idx if col_abs == "$" else c_idx + d_col
+        new_r = r_num if row_abs == "$" else r_num + d_row
+        if new_c < 0 or new_c > 16383 or new_r < 1 or new_r > 1048576:
+            return "#REF!"
+        out_col = col_let if col_abs == "$" else index_to_col_letters(new_c)
+        if col_let.islower():
+            out_col = out_col.lower()
+        return f"{col_abs}{out_col}{row_abs}{new_r}"
+
+    return _FORMULA_QUOTE_OR_REF_RE.sub(_repl, formula)
+
+
+def _parse_xlsx_sheet_with_formulas(
     xml_source: bytes | Any,
     shared_strings: list[str],
     max_rows: int | None = None,
-) -> tuple[list[list[Any]], list[list[str]], list[int]]:
+    *,
+    extract_formulas: bool = True,
+) -> tuple[list[list[Any]], list[list[str]], list[int], dict[tuple[int, int], str]]:
     """Stream-parse an OOXML worksheet in O(1) XML DOM memory using ET.iterparse()."""
     stream = io.BytesIO(xml_source) if isinstance(xml_source, (bytes, bytearray)) else xml_source
     sparse_rows: list[tuple[int, dict[int, tuple[Any, str]]]] = []
+    formulas: dict[tuple[int, int], str] = {}
+    shared_masters: dict[str, tuple[int, int, str]] = {}
     max_col = -1
     next_row_num = 1
 
@@ -204,20 +236,26 @@ def _parse_xlsx_sheet_with_rownums(
             ctype = c_elem.attrib.get("t", "")
             val: Any = None
             raw_str = ""
+            f_elem = None
 
             if ctype == "inlineStr":
                 parts: list[str] = []
                 for desc in c_elem.iter():
-                    if _local_name(desc.tag) == "t" and desc.text is not None:
+                    lname = _local_name(desc.tag)
+                    if lname == "t" and desc.text is not None:
                         parts.append(desc.text)
+                    elif extract_formulas and lname == "f" and f_elem is None:
+                        f_elem = desc
                 raw_str = "".join(parts)
                 val = raw_str if raw_str != "" else None
             else:
                 v_elem = None
                 for child in c_elem:
-                    if _local_name(child.tag) == "v":
+                    lname = _local_name(child.tag)
+                    if lname == "v" and v_elem is None:
                         v_elem = child
-                        break
+                    elif extract_formulas and lname == "f" and f_elem is None:
+                        f_elem = child
                 v_text = v_elem.text if (v_elem is not None and v_elem.text is not None) else ""
                 if ctype == "s":
                     if v_text.isdigit():
@@ -245,6 +283,31 @@ def _parse_xlsx_sheet_with_rownums(
                             except ValueError:
                                 val = v_text
 
+            if extract_formulas and f_elem is not None:
+                f_type = f_elem.attrib.get("t", "")
+                f_ref = f_elem.attrib.get("ref", "")
+                f_si = f_elem.attrib.get("si")
+                f_raw = (f_elem.text or "").strip()
+                if f_raw.startswith("="):
+                    f_raw = f_raw[1:].strip()
+                if f_type == "dataTable":
+                    pass
+                elif f_type == "array" and ":" in f_ref:
+                    r_parts = [p.strip().upper() for p in f_ref.split(":", 1)]
+                    if len(r_parts) == 2 and r_parts[0] == r_parts[1] and f_raw:
+                        formulas[(row_num, col_idx)] = f_raw
+                elif f_type == "shared" and f_si is not None:
+                    if f_raw:
+                        shared_masters[f_si] = (row_num, col_idx, f_raw)
+                        formulas[(row_num, col_idx)] = f_raw
+                    elif f_si in shared_masters:
+                        m_r, m_c, m_f = shared_masters[f_si]
+                        formulas[(row_num, col_idx)] = _shift_excel_formula(
+                            m_f, row_num - m_r, col_idx - m_c
+                        )
+                elif f_raw:
+                    formulas[(row_num, col_idx)] = f_raw
+
             if val is not None or raw_str != "":
                 row_cells[col_idx] = (val, raw_str)
                 if col_idx > max_col:
@@ -257,7 +320,7 @@ def _parse_xlsx_sheet_with_rownums(
                 break
 
     if not sparse_rows or max_col < 0:
-        return [], [], []
+        return [], [], [], formulas
 
     width = max_col + 1
     typed_rows: list[list[Any]] = []
@@ -272,7 +335,19 @@ def _parse_xlsx_sheet_with_rownums(
         typed_rows.append(t_row)
         raw_rows.append(r_row)
         row_nums.append(rnum)
-    return typed_rows, raw_rows, row_nums
+    return typed_rows, raw_rows, row_nums, formulas
+
+
+def _parse_xlsx_sheet_with_rownums(
+    xml_source: bytes | Any,
+    shared_strings: list[str],
+    max_rows: int | None = None,
+) -> tuple[list[list[Any]], list[list[str]], list[int]]:
+    """Stream-parse an OOXML worksheet in O(1) XML DOM memory using ET.iterparse()."""
+    t_rows, r_rows, r_nums, _ = _parse_xlsx_sheet_with_formulas(
+        xml_source, shared_strings, max_rows=max_rows, extract_formulas=False
+    )
+    return t_rows, r_rows, r_nums
 
 
 def _parse_xlsx_sheet(
@@ -301,6 +376,26 @@ def read_xlsx_with_raw(
         for sheet_name, member in targets:
             with zf.open(member, "r") as stream:
                 out[sheet_name] = _parse_xlsx_sheet(stream, shared_strings)
+    return out
+
+
+def read_xlsx_with_formulas(
+    path: str | Path,
+    max_sheet_xml_bytes: int = 50 * 1024 * 1024,
+) -> dict[str, tuple[list[list[Any]], list[list[str]], list[int], dict[tuple[int, int], str]]]:
+    """Read an .xlsx workbook returning typed rows, raw rows, 1-based row numbers, and live `<f>` formulas."""
+    p = Path(path)
+    with zipfile.ZipFile(p, "r") as zf:
+        shared_strings = _read_shared_strings(zf)
+        targets = _resolve_sheet_targets(zf)
+        out: dict[str, tuple[list[list[Any]], list[list[str]], list[int], dict[tuple[int, int], str]]] = {}
+        for sheet_name, member in targets:
+            if zf.getinfo(member).file_size > max_sheet_xml_bytes:
+                continue
+            with zf.open(member, "r") as stream:
+                out[sheet_name] = _parse_xlsx_sheet_with_formulas(
+                    stream, shared_strings, extract_formulas=True
+                )
     return out
 
 
@@ -724,6 +819,23 @@ def _split_stacked_blocks(
     return blocks
 
 
+def _split_stacked_blocks_with_rownums(
+    typed_rows: list[list[Any]],
+    raw_rows: list[list[str]],
+    row_nums: list[int],
+) -> list[tuple[list[list[Any]], list[list[str]], list[int]]]:
+    blocks = _split_stacked_blocks(typed_rows, raw_rows, row_nums)
+    if len(blocks) <= 1 or len(row_nums) != len(typed_rows):
+        return [(typed_rows, raw_rows, list(row_nums))]
+    out: list[tuple[list[list[Any]], list[list[str]], list[int]]] = []
+    offset = 0
+    for bt, br in blocks:
+        blen = len(bt)
+        out.append((bt, br, row_nums[offset : offset + blen]))
+        offset += blen
+    return out
+
+
 def _grid_to_table(
     name: str,
     typed_rows: list[list[Any]],
@@ -731,6 +843,9 @@ def _grid_to_table(
     source_file: str | None = None,
     sheet_base_name: str | None = None,
     inherited_captions: list[str] | None = None,
+    row_nums: list[int] | None = None,
+    sheet_formulas: dict[tuple[int, int], str] | None = None,
+    sheet_values: dict[tuple[int, int], Any] | None = None,
 ) -> TableData:
     base = sheet_base_name or name
     if not typed_rows:
@@ -742,6 +857,9 @@ def _grid_to_table(
             source_file=source_file,
             caption_lines=list(inherited_captions or []),
             sheet_base_name=base,
+            row_nums=[],
+            sheet_formulas=dict(sheet_formulas) if sheet_formulas else {},
+            sheet_values=dict(sheet_values) if sheet_values else {},
         )
 
     header_idx = 0
@@ -815,6 +933,7 @@ def _grid_to_table(
 
     data_typed = typed_rows[data_start:]
     data_raw = raw_rows[data_start:] if raw_rows else []
+    data_rnums = row_nums[data_start:] if (row_nums and len(row_nums) == len(typed_rows)) else []
 
     while len(data_typed) >= 2:
         last_row = data_typed[-1]
@@ -826,6 +945,8 @@ def _grid_to_table(
                 data_typed = data_typed[:-1]
                 if data_raw:
                     data_raw = data_raw[:-1]
+                if data_rnums:
+                    data_rnums = data_rnums[:-1]
                 continue
         break
 
@@ -837,6 +958,9 @@ def _grid_to_table(
         source_file=source_file,
         caption_lines=caption_lines,
         sheet_base_name=base,
+        row_nums=data_rnums,
+        sheet_formulas=dict(sheet_formulas) if sheet_formulas else {},
+        sheet_values=dict(sheet_values) if sheet_values else {},
     )
 
 
@@ -845,10 +969,16 @@ def read_tables(path: str | Path) -> list[TableData]:
     p = Path(path)
     ext = p.suffix.lower()
     if ext == ".xlsx":
-        sheets = read_xlsx_with_raw_and_rownums(p)
+        sheets = read_xlsx_with_formulas(p)
         tables: list[TableData] = []
-        for sheet_name, (t_rows, r_rows, r_nums) in sheets.items():
-            blocks = _split_stacked_blocks(t_rows, r_rows, r_nums)
+        for sheet_name, (t_rows, r_rows, r_nums, formulas) in sheets.items():
+            sheet_vals: dict[tuple[int, int], Any] = {}
+            if formulas:
+                for r_num, row_vals in zip(r_nums, t_rows):
+                    for c_idx, cv in enumerate(row_vals):
+                        if cv is not None:
+                            sheet_vals[(r_num, c_idx)] = cv
+            blocks = _split_stacked_blocks_with_rownums(t_rows, r_rows, r_nums)
             if len(blocks) == 1:
                 tables.append(
                     _grid_to_table(
@@ -857,29 +987,52 @@ def read_tables(path: str | Path) -> list[TableData]:
                         blocks[0][1],
                         source_file=str(p),
                         sheet_base_name=sheet_name,
+                        row_nums=blocks[0][2],
+                        sheet_formulas=formulas if formulas else None,
+                        sheet_values=sheet_vals if formulas else None,
                     )
                 )
             else:
-                first_tbl = _grid_to_table(
-                    f"{sheet_name} [block 1]",
-                    blocks[0][0],
-                    blocks[0][1],
-                    source_file=str(p),
-                    sheet_base_name=sheet_name,
-                )
-                tables.append(first_tbl)
-                sheet_caps = [c for c in first_tbl.caption_lines if len(c) >= 6]
-                for b_i, (bt, br) in enumerate(blocks[1:], start=2):
-                    tables.append(
-                        _grid_to_table(
-                            f"{sheet_name} [block {b_i}]",
+                first_rows_starts = [blk[2][0] if blk[2] else 1 for blk in blocks]
+                for b_idx, (bt, br, br_nums) in enumerate(blocks):
+                    lo_r = 1 if b_idx == 0 else first_rows_starts[b_idx]
+                    hi_r = (
+                        first_rows_starts[b_idx + 1] - 1
+                        if b_idx + 1 < len(blocks)
+                        else 1048576
+                    )
+                    blk_formulas = (
+                        {rc: f for rc, f in formulas.items() if lo_r <= rc[0] <= hi_r}
+                        if formulas
+                        else None
+                    )
+                    if b_idx == 0:
+                        first_tbl = _grid_to_table(
+                            f"{sheet_name} [block 1]",
                             bt,
                             br,
                             source_file=str(p),
                             sheet_base_name=sheet_name,
-                            inherited_captions=sheet_caps,
+                            row_nums=br_nums,
+                            sheet_formulas=blk_formulas,
+                            sheet_values=sheet_vals if blk_formulas else None,
                         )
-                    )
+                        tables.append(first_tbl)
+                        sheet_caps = [c for c in first_tbl.caption_lines if len(c) >= 6]
+                    else:
+                        tables.append(
+                            _grid_to_table(
+                                f"{sheet_name} [block {b_idx + 1}]",
+                                bt,
+                                br,
+                                source_file=str(p),
+                                sheet_base_name=sheet_name,
+                                inherited_captions=sheet_caps,
+                                row_nums=br_nums,
+                                sheet_formulas=blk_formulas,
+                                sheet_values=sheet_vals if blk_formulas else None,
+                            )
+                        )
         return tables
     if ext in (".csv", ".tsv", ".txt"):
         t_rows, r_rows = read_delimited_with_raw(p)

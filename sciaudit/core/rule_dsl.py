@@ -10,7 +10,7 @@ Supported declarative rule kinds:
   1. `tabular_bound`  — Column-wise physical/mathematical hard-bound invariants
                         (range, positive, non_negative, unit_interval) with built-in
                         guards (`skip_scaled_tables`, `skip_modis_int16`, `signed_exempt`).
-  2. `ast_call`       — Semgrep-style Python AST call-pattern matcher (`call_names`,
+  2. `ast_call`       — Declarative Python AST call-pattern matcher (`call_names`,
                         `when_imports_any`, `when_tokens_any`, `unless_file_has_any`,
                         `unless_inside_pipeline`, `forbid_kwargs`, `require_kwargs`).
   3. `source_sink`    — Declarative `source -> sanitizer -> sink` pre-split dataflow rule

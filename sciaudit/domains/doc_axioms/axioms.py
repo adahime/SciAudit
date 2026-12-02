@@ -81,12 +81,20 @@ _UNBOUNDED_METRIC_EXEMPT_RE = re.compile(
     r"observed\s*/\s*expected|observed[- ]to[- ]expected|observed\s+(?:\d+\s*day\s+)?.*?\brisk\b|"
     r"pairwise\s+comparison|difference|diff\b|change|delta|Δ|improvement|net\s+reclassification|"
     r"\bNRI\b|\bIDI\b|likelihood\s+ratio|\bLR[+-]\b|\bSe:\s*[+-]|\bSp:\s*[+-]|"
+    r"insulin\s+sensitivity|\biAUC\b|(?:^|[\s(|:/])(?:β|beta)\s*(?:\(|\[|\||$)|"
     r"hazard\s+ratio|odds\s+ratio|risk\s+ratio|relative\s+risk|\ba?HR\b|\ba?OR\b|\ba?RR\b)",
     re.I,
 )
 
 _RATIO_METRIC_RE = re.compile(
     r"\b(hazard ratio|odds ratio|risk ratio|relative risk|rate ratio|\ba?HR\b|\bsHR\b|\ba?OR\b|\ba?RR\b|\bIRR\b)\b",
+    re.I,
+)
+
+# Prose directional cues where authors state a positive magnitude (`declined by 13.3%` or `a 1.08% (...) decline`)
+# alongside a negative-signed confidence interval (`95% CI -24.1% to -4.0%`).
+_DOWNWARD_PROSE_RE = re.compile(
+    r"\b(?:declin\w*|decreas\w*|reduc\w*|drop\w*|fell|fall\w*|lower\w*|loss|lost|worsen\w*|attenuat\w*|shrink\w*|shrunk|contract\w*|deficit|shortfall)\b",
     re.I,
 )
 
@@ -239,6 +247,12 @@ def audit_segments(
             stats["ci_triples_verified"] += 1
             tol = 0.52 * (10.0 ** (-min(d_e, d_l, d_h))) + 1e-9
 
+            # Determine active metric zone early so directional prose & ratio checks share exact column/clause context
+            clause_pre = re.split(r"(?:;|,\s*(?:whereas|while|and)\b)", local_pre)[-1]
+            zone = clause_pre[-60:] if re.search(r"[A-Za-z]{2,}", clause_pre[-60:]) else f"{stub} | {hdr}"
+            check_zone = f"{stub} | {hdr} | {clause_pre[-60:]}"
+            check_zone_no_ci = re.sub(r"9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)?", "", check_zone, flags=re.I)
+
             # Rule DOC-STAT-001: Inverted CI (`lo > hi`) or Point Outside `[lo, hi]`
             if lo > hi + 1e-6:
                 _emit(
@@ -259,6 +273,20 @@ def audit_segments(
                 continue
 
             if est < lo - tol or est > hi + tol:
+                # Guard unsigned downward magnitude in prose (`declined by 13.3% (95% CI -24.1% to -4.0%)`
+                # or `a 1.08% (95% CI -1.21% to -0.95%) annual decline`) when `-est` lies inside `[lo, hi]`
+                # and the metric is NOT a strictly positive ratio (`HR`/`OR`/`RR`/`IRR`).
+                if (
+                    est > 0.0
+                    and lo < hi < 0.0
+                    and (lo - tol <= -est <= hi + tol)
+                    and not _RATIO_METRIC_RE.search(check_zone)
+                ):
+                    sent_pre = text[max(0, m.start() - 220) : m.start()].rsplit(". ", 1)[-1]
+                    sent_post = text[m.end() : min(len(text), m.end() + 80)].split(". ", 1)[0]
+                    if _DOWNWARD_PROSE_RE.search(f"{sent_pre} {sent_post}"):
+                        continue
+
                 # Special diagnostic note when HR/OR > 1 is paired with raw log-scale bounds `ln(est) ≈ (lo+hi)/2`!
                 unexp_hint = ""
                 if est > 0.2 and abs(math.log(est) - 0.5 * (lo + hi)) <= 0.15 and _RATIO_METRIC_RE.search(full_ctx):
@@ -298,12 +326,6 @@ def audit_segments(
                         ),
                         m.group(0),
                     )
-
-            # Determine active metric zone: take clause after last `;` or `, whereas` or `and ` in local_pre if it names a metric
-            clause_pre = re.split(r"(?:;|,\s*(?:whereas|while|and)\b)", local_pre)[-1]
-            zone = clause_pre[-60:] if re.search(r"[A-Za-z]{2,}", clause_pre[-60:]) else f"{stub} | {hdr}"
-            check_zone = f"{stub} | {hdr} | {clause_pre[-60:]}"
-            check_zone_no_ci = re.sub(r"9[059](?:\.\d+)?%\s*(?:CI|CrI|UI)?", "", check_zone, flags=re.I)
 
             # Rule DOC-STAT-002: Bounded `[0, 1]` / `[0%, 100%]` Metrics (Exempting Royston D, Calibration Slope, O/E, Observed Risk, Pairwise Diffs!)
             if not _UNBOUNDED_METRIC_EXEMPT_RE.search(check_zone):

@@ -10,7 +10,7 @@ Implements 4 deterministic forensic rules:
   - NPE-002: Pre-Split Global Preprocessing / Filtering / PCA·ICA·CSP / Factor-Score
              Leakage & Test-Gated Early Stopping / Selection
   - NPE-003: Psych & Social Science Statistical Arithmetic Iron Laws
-             (GRIM / GRIMMER / statcheck-grade + STAT-006 synergy)
+             (Integer-granularity mean/SD + test-statistic p-value recalculation + STAT-006 synergy)
   - NPE-004: Econometrics & Causal Inference Script Flaws
              (Missing Clustered SEs, Lookahead Lead Leakage, Post-Treatment Weight Contamination)
 """

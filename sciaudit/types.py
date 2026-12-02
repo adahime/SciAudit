@@ -48,6 +48,9 @@ class TableData:
     source_file: str | None = None
     caption_lines: list[str] = field(default_factory=list)
     sheet_base_name: str | None = None
+    row_nums: list[int] = field(default_factory=list)
+    sheet_formulas: dict[tuple[int, int], str] = field(default_factory=dict)
+    sheet_values: dict[tuple[int, int], Any] = field(default_factory=dict)
 
     @property
     def n_rows(self) -> int:

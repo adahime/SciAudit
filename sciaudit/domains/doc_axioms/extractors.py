@@ -3,8 +3,9 @@
 Extracts column-isolated, footnote-cleaned `TextSegment` units from:
   - `.pdf`: Column-projected `pdftotext -layout` (fast C++ Poppler) with pure-Python
     `pdfplumber` (bounding-box `x0/x1` + superscript font-size filter) and `pypdf` fallbacks.
-  - `.xml` / `.nxml` / `.jats`: PubMed / PMC / JATS XML with `<sup>` & `<xref>` footnote
-    stripping and per-column `<table-wrap>` header projection.
+  - `.xml` / `.nxml` / `.jats`: PubMed / PMC / JATS XML with scientific-notation `10<sup>±k</sup>`
+    preservation, `<sup>` & `<xref>` footnote stripping, nested `<table-wrap>` prose isolation,
+    and 2D `rowspan`/`colspan` `<table-wrap>` header projection.
   - `.docx`: Word manuscripts & NIHMS supplementary eTables via stdlib `zipfile` + OpenXML
     (`<w:vertAlign w:val="superscript"/>` stripped cleanly).
   - `.html` / `.htm`: Publisher full-text HTML paragraphs & `<table>` cells via stdlib `html.parser`.
@@ -39,6 +40,10 @@ _HEADER_CUE_RE = re.compile(
 )
 _DATA_VALUE_CUE_RE = re.compile(r"-?\d+[.·]\d+%?\s*[\(\[]|\d+\s*/\s*\d+(?:\s+[A-Za-z\-]+){0,3}\s*[\(\[]")
 
+_SCI_MUL_BASE10_RE = re.compile(r"(?P<mant>\d+(?:[.·]\d+)?)\s*(?:[×xX·⋅∗*])\s*10\s*$")
+_STANDALONE_BASE10_RE = re.compile(r"(?<![\d.])10\s*$")
+_XML_PROSE_SKIP_BLOCKS: frozenset[str] = frozenset({"table-wrap", "table", "array", "disp-formula"})
+
 
 @dataclass(slots=True)
 class TextSegment:
@@ -58,9 +63,34 @@ def normalize_medical_typography(text: str) -> str:
     s = re.sub(r"(?<=\d)[·⋅‧∙](?=\d)", ".", text)
     # 2. Thin / figure / non-breaking spaces used as thousand separators (`14\u2009200` -> `14,200`)
     s = re.sub(r"(?<=\d)[\u00a0\u2000-\u200b\u202f](?=\d{3}(?!\d))", ",", s)
-    # 3. Unicode minus `\u2212` -> ASCII `-`
+    # 3. Fold flattened plain-text scientific notation (`2.7 × 10-7`, `2x10-16`, `3.4 × 10^-5` -> `2.7e-7`)
+    s = re.sub(
+        r"(?P<mant>\d+\.\d+|[1-9]\d*)\s*[×xX·⋅∗]\s*10\s*(?:\^\s*)?(?P<exp>[+\-\u2212\u2013\u2014]\d{1,3})\b",
+        lambda m: m.group("mant") + "e" + m.group("exp").translate({0x2212: 45, 0x2013: 45, 0x2014: 45}),
+        s,
+    )
+    # 4. Unicode minus `\u2212` -> ASCII `-`
     s = s.replace("\u2212", "-")
+    # 5. Unary U+2013 en-dash used as a negative sign (`–0.18`, `: –0.3%`, `CI –24.1% to –4.0%`),
+    #    never touching numeric range separators (`0.68–0.71` or `2015 – 2020`).
+    s = re.sub(r"(^|[\(\[:=<>,;±]\s*|[A-Za-z]+\s+)\u2013(?=\d|\.\d)", r"\1-", s)
     return s
+
+
+def _fold_scientific_superscript(pre_txt: str, sup_raw: str) -> str | None:
+    """If `pre_txt` + `<sup>sup_raw</sup>` encodes base-10 scientific notation, return folded `pre_txt`."""
+    sup_norm = re.sub(r"[\u2212\u2013\u2014−–—]", "-", sup_raw.strip()).replace(" ", "")
+    if not re.fullmatch(r"[+-]?\d{1,3}", sup_norm):
+        return None
+    m_mul = _SCI_MUL_BASE10_RE.search(pre_txt)
+    if m_mul:
+        mant = m_mul.group("mant").replace("·", ".")
+        return pre_txt[: m_mul.start()] + f"{mant}e{sup_norm}"
+    if sup_norm.startswith("-") and _STANDALONE_BASE10_RE.search(pre_txt):
+        m_b10 = _STANDALONE_BASE10_RE.search(pre_txt)
+        if m_b10:
+            return pre_txt[: m_b10.start()] + f"1e{sup_norm}"
+    return None
 
 
 # =============================================================================
@@ -68,7 +98,7 @@ def normalize_medical_typography(text: str) -> str:
 # =============================================================================
 
 def _strip_xml_superscripts(elem: ET.Element) -> None:
-    """Remove `<sup>` and footnote/citation `<xref>` elements in-place before text extraction."""
+    """Fold `× 10<sup>±k</sup>` scientific notation and strip footnote `<sup>` / `<xref>` in-place."""
     for parent in elem.iter():
         to_remove = []
         for child in list(parent):
@@ -77,27 +107,92 @@ def _strip_xml_superscripts(elem: ET.Element) -> None:
             if tag == "sup" or (tag == "xref" and rtype in {"fn", "table-fn", "bibr", "aff"}):
                 to_remove.append(child)
         for child in to_remove:
+            tag = child.tag.split("}")[-1].lower()
             tail = child.tail or ""
             children_now = list(parent)
             idx = children_now.index(child)
-            if idx > 0:
-                prev = children_now[idx - 1]
-                prev.tail = (prev.tail or "") + (" " + tail if tail else "")
+            pre_txt = (children_now[idx - 1].tail or "") if idx > 0 else (parent.text or "")
+            folded = (
+                _fold_scientific_superscript(pre_txt, "".join(child.itertext()))
+                if tag == "sup"
+                else None
+            )
+            if folded is not None:
+                sep = "" if (not tail or tail[0] in ",.;:)] ") else " "
+                new_txt = folded + (sep + tail if tail else "")
             else:
-                parent.text = (parent.text or "") + (" " + tail if tail else "")
+                new_txt = pre_txt + (" " + tail if tail else "")
+            if idx > 0:
+                children_now[idx - 1].tail = new_txt
+            else:
+                parent.text = new_txt
             parent.remove(child)
 
 
-def _expand_xml_header_row(tr: ET.Element) -> list[str]:
-    cols: list[str] = []
-    for cell in list(tr):
-        txt = re.sub(r"\s+", " ", "".join(cell.itertext())).strip()
-        try:
-            span = max(1, int(cell.attrib.get("colspan") or 1))
-        except ValueError:
-            span = 1
-        cols.extend([txt] * span)
-    return cols
+def _xml_prose_text_excluding_tables(elem: ET.Element) -> str:
+    """Extract paragraph prose while skipping nested `<table-wrap>` / `<table>` blocks (e.g. Elsevier JATS)."""
+    parts: list[str] = []
+
+    def _walk(node: ET.Element) -> None:
+        if node.text:
+            parts.append(node.text)
+        for ch in node:
+            tag = ch.tag.split("}")[-1].lower()
+            if tag in _XML_PROSE_SKIP_BLOCKS:
+                parts.append(" ")
+            else:
+                _walk(ch)
+            if ch.tail:
+                parts.append(ch.tail)
+
+    _walk(elem)
+    return re.sub(r"\s+", " ", "".join(parts)).strip()
+
+
+def _expand_xml_rows_grid(rows: list[ET.Element]) -> list[list[str]]:
+    """Expand `<tr>` elements into a 2D column-aligned grid respecting both `colspan` and `rowspan`."""
+    pending: dict[int, tuple[int, str]] = {}
+    grid: list[list[str]] = []
+    for tr in rows:
+        row_out: list[str] = []
+        col = 0
+
+        def _flush_pending(c: int) -> int:
+            while c in pending:
+                rem, ptxt = pending[c]
+                row_out.append(ptxt)
+                if rem > 1:
+                    pending[c] = (rem - 1, ptxt)
+                else:
+                    del pending[c]
+                c += 1
+            return c
+
+        col = _flush_pending(col)
+        for cell in list(tr):
+            txt = re.sub(r"\s+", " ", "".join(cell.itertext())).strip()
+            try:
+                cspan = max(1, int(cell.attrib.get("colspan") or 1))
+            except ValueError:
+                cspan = 1
+            try:
+                rspan = max(1, int(cell.attrib.get("rowspan") or 1))
+            except ValueError:
+                rspan = 1
+            for _ in range(cspan):
+                col = _flush_pending(col)
+                row_out.append(txt)
+                if rspan > 1:
+                    pending[col] = (rspan - 1, txt)
+                col += 1
+        while pending and max(pending) >= col:
+            if col in pending:
+                col = _flush_pending(col)
+            else:
+                row_out.append("")
+                col += 1
+        grid.append(row_out)
+    return grid
 
 
 def extract_xml_segments(path: Path) -> list[TextSegment]:
@@ -106,26 +201,35 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
     root = ET.fromstring(raw_txt)
     _strip_xml_superscripts(root)
 
+    # Track `<p>` nodes inside `<table-wrap>` cells/captions so cell numbers are not double-scanned without headers
+    table_internal_ps: set[ET.Element] = set()
+    for tw in root.findall(".//table-wrap"):
+        for inner_tag in ("table", "thead", "tbody", "caption", "label"):
+            for sub in tw.findall(f".//{inner_tag}//p"):
+                table_internal_ps.add(sub)
+
     # Abstract paragraphs
     for idx, ab in enumerate(root.findall(".//abstract//p") + root.findall(".//AbstractText"), 1):
-        txt = re.sub(r"\s+", " ", "".join(ab.itertext())).strip()
+        txt = _xml_prose_text_excluding_tables(ab)
         if len(txt) >= 12:
             segments.append(TextSegment(location=f"abstract_p{idx}", text=txt))
 
-    # Body paragraphs
+    # Body paragraphs (excluding nested `<table-wrap>` structures)
     for idx, p_el in enumerate(root.findall(".//body//p"), 1):
-        txt = re.sub(r"\s+", " ", "".join(p_el.itertext())).strip()
+        if p_el in table_internal_ps:
+            continue
+        txt = _xml_prose_text_excluding_tables(p_el)
         if len(txt) >= 12:
             segments.append(TextSegment(location=f"body_p{idx}", text=txt))
 
-    # Structured `<table-wrap>` tables (strict per-column header projection!)
+    # Structured `<table-wrap>` tables (strict 2D rowspan/colspan per-column header projection!)
     for t_idx, tw in enumerate(root.findall(".//table-wrap"), 1):
         lbl_el = tw.find("label")
         cap_el = tw.find("caption")
         lbl = re.sub(r"\s+", " ", "".join(lbl_el.itertext())).strip() if lbl_el is not None else f"Table_{t_idx}"
         cap = re.sub(r"\s+", " ", "".join(cap_el.itertext())).strip()[:220] if cap_el is not None else ""
 
-        hdr_rows = [_expand_xml_header_row(tr) for tr in tw.findall(".//thead/tr")]
+        hdr_rows = _expand_xml_rows_grid(tw.findall(".//thead/tr"))
         max_cols = max((len(r) for r in hdr_rows), default=0)
         col_headers: list[str] = []
         for c_i in range(max_cols):
@@ -136,13 +240,14 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
             col_headers.append(" / ".join(parts))
 
         active_section_stub = ""
-        for r_idx, tr in enumerate(tw.findall(".//tbody/tr"), 1):
-            cells = _expand_xml_header_row(tr)
+        tbody_trs = tw.findall(".//tbody/tr")
+        tbody_grid = _expand_xml_rows_grid(tbody_trs)
+        for r_idx, (tr_el, cells) in enumerate(zip(tbody_trs, tbody_grid), 1):
             non_empty = [c for c in cells if c]
             if not non_empty:
                 continue
-            # Single-cell section subheader row inside tbody (e.g. `C statistic`, `D statistic`, `Observed/Expected`)
-            if len(non_empty) == 1 and not _DATA_VALUE_CUE_RE.search(non_empty[0]):
+            # Single-cell section subheader row inside tbody (including colspan full-row subheaders)
+            if (len(non_empty) == 1 or (len(list(tr_el)) == 1 and len(set(non_empty)) == 1)) and not _DATA_VALUE_CUE_RE.search(non_empty[0]):
                 active_section_stub = non_empty[0]
                 continue
             row_stub = cells[0] if cells else ""
@@ -163,6 +268,26 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
                         row_stub=eff_stub,
                     )
                 )
+                # Pair adjacent `(scalar point estimate | standalone bracketed CI)` columns (e.g. `-0.109` | `[-0.047 to 0.025]`)
+                if (
+                    c_idx + 1 < len(cells)
+                    and re.fullmatch(r"[+\-−–]?\d+[.·]\d+%?", cell_txt)
+                    and re.fullmatch(
+                        r"[\(\[]\s*[+\-−–]?\d+[.·]\d+%?\s*(?:to|–|—|-|,|;)\s*[+\-−–]?(?:\d+[.·]\d+|\.\d+)%?\s*[\)\]]",
+                        cells[c_idx + 1],
+                        re.I,
+                    )
+                    and not re.search(r"^(?:p|p[- ]?val(?:ue)?|q|fdr)\b", col_hdr.split("/")[-1].strip(), re.I)
+                ):
+                    next_hdr = col_headers[c_idx + 1] if (c_idx + 1) < len(col_headers) else f"Col_{c_idx + 2}"
+                    segments.append(
+                        TextSegment(
+                            location=f"{lbl} row {r_idx} col {c_idx + 1}-{c_idx + 2}",
+                            text=f"{cell_txt} {cells[c_idx + 1]}",
+                            header_context=f"{lbl}: {cap} | Column: {col_hdr} / {next_hdr}",
+                            row_stub=eff_stub,
+                        )
+                    )
     return segments
 
 
@@ -228,6 +353,7 @@ class _CleanHTMLTableAndParaParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.in_sup = 0
+        self.sup_buf: list[str] = []
         self.in_p = False
         self.in_table = False
         self.in_row = False
@@ -243,6 +369,8 @@ class _CleanHTMLTableAndParaParser(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         t = tag.lower()
         if t == "sup":
+            if self.in_sup == 0:
+                self.sup_buf = []
             self.in_sup += 1
         elif t == "p" and not self.in_table:
             self.in_p = True
@@ -262,6 +390,15 @@ class _CleanHTMLTableAndParaParser(HTMLParser):
         t = tag.lower()
         if t == "sup" and self.in_sup > 0:
             self.in_sup -= 1
+            if self.in_sup == 0:
+                target_buf = self.cell_buf if self.in_cell else (self.p_buf if self.in_p else None)
+                if target_buf is not None:
+                    joined = "".join(target_buf)
+                    folded = _fold_scientific_superscript(joined, "".join(self.sup_buf))
+                    if folded is not None:
+                        target_buf.clear()
+                        target_buf.append(folded)
+                self.sup_buf = []
         elif t == "p" and self.in_p:
             self.in_p = False
             txt = re.sub(r"\s+", " ", "".join(self.p_buf)).strip()
@@ -282,6 +419,7 @@ class _CleanHTMLTableAndParaParser(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if self.in_sup > 0:
+            self.sup_buf.append(data)
             return
         if self.in_cell:
             self.cell_buf.append(data)

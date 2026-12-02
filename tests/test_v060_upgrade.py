@@ -22,7 +22,7 @@ from sciaudit.profiler import profile_directory
 class TestV060Upgrade(unittest.TestCase):
     def test_version_is_060(self) -> None:
         self.assertTrue(
-            sciaudit.VERSION.startswith(("0.6.", "1.0.")),
+            sciaudit.VERSION.startswith(("0.6.", "1.0.", "1.1.")),
             f"Unexpected SciAudit version: {sciaudit.VERSION}",
         )
 

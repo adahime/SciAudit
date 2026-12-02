@@ -477,8 +477,8 @@ def prune_dead_alerts(
     live: list[Alert] = []
     pruned: list[Alert] = []
     for alert in alerts:
-        # Never prune hard tabular mathematical invariants (STAT-006)
-        if alert.rule_id.upper() == "STAT-006":
+        # Never prune hard tabular mathematical invariants (STAT-006 / CORE-STAT-006)
+        if alert.rule_id.upper() in ("STAT-006", "CORE-STAT-006"):
             live.append(alert)
             continue
         dead_sym = index.find_dead_symbol(alert.file, alert.location)

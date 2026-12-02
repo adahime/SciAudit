@@ -1,4 +1,4 @@
-# SciAudit (`v1.0.1`)
+# SciAudit (`v1.1.0`)
 
 [![SciAudit CI](https://github.com/adahime/SciAudit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adahime/SciAudit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -8,12 +8,12 @@
 
 [English](README.md) | **简体中文** | [版本更新历程](CHANGELOG.md)
 
-**面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎——完全基于 Python 标准库与 NumPy 构建。**
+**面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎，完全基于 Python 标准库与 NumPy 构建。**
 
 > **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
 
 > [!IMPORTANT]
-> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`——PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库（**无需安装 Git** 也可直接装）：
+> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`，PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库（**无需安装 Git** 也可直接装）：
 > ```bash
 > # 免 Git 一行安装（推荐 Windows / Anaconda 用户）：
 > pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
@@ -34,11 +34,10 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 - 帮您写论文
 - 给二号审稿人祈福保佑直接 Accept、预测下期双色球号码，或者拿来扫描 `SciAudit` 自己的源码
 
-### v1.0.1 更新速览（[查看完整更新历程](CHANGELOG.md)）
-- 支持直接扫描 `.zip` 压缩包，刚下载的补充材料包无需手动解压，直接传给 `sciaudit` 即可核查或识别学科。
-- 完整支持论文正文六类统计检验复算（`DOC-STAT-006`），无需安装 `scipy`，直接独立复算 `.pdf`、`.docx`、`.xml`、`.html` 正文里的 `t`、`F`、`χ²`、`Z`、`r`、`Q` 统计量与 P 值是否自洽。
-- 支持论文、代码与源数据放同一文件夹自动对账，自动揪出代码违背论文 Methods 声明的泄露，以及正表与同表号源数据表的数值与置信区间矛盾。
-- 兼容更多格式与编辑器跳转，新增 UTF-16 表格与百分号置信区间表支持、注释安全的 `R`/`MATLAB`/`Stata` 词法解析、`--sarif` 点击行号跳转报告，并补齐了下方的零基础手把手指南。
+### v1.1.0 更新速览（[查看完整更新历程](CHANGELOG.md)）
+- 新增 `.xlsx` 底层公式与缓存值核验（`CORE-STAT-006`），无需额外依赖即可检查公式计算结果是否与显示数值矛盾，并识别拖拽错列或汇总区间漏行。
+- 强化按列赋值、表格拼接与辅助函数的数据流追踪，揪出隐藏更深的切分前特征泄露，同时放行安全的逐行变换。
+- 扩展多亚组样本量算术对账（`DOC-STAT-005`），完整保留 `.zip` 免解压直扫、正文六类统计检验复算与 `--sarif` 报告跳转能力。
 
 ---
 
@@ -46,9 +45,9 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 - **跨七大学科 Q1 大规模审计（`8,572` 篇论文）：** 跨 72 本期刊与顶会逐行人工复核确认 `216` 例可复现缺陷（`0 / 215` 篇在刊论文此前带有纠错通告；总加盐存证库见 [doi:10.5281/zenodo.24581040](https://doi.org/10.5281/zenodo.24581040)）。
 - **三大顶刊正刊实证台账（*Nature*、*Science*、*Cell* 正刊 `34` 例）：** 直接内置于 [`advisory-2026-11-28/`](advisory-2026-11-28/) 并永久归档于 CERN Zenodo（[doi:10.5281/zenodo.24617211](https://doi.org/10.5281/zenodo.24617211)）：
-  - [`01_CNS_34_Empirical_Register_CN.pdf`](advisory-2026-11-28/01_CNS_34_Empirical_Register_CN.pdf)（[EN](advisory-2026-11-28/01_CNS_34_Empirical_Register_EN.pdf) | [CSV](advisory-2026-11-28/01_CNS_34_Empirical_Register.csv)）——纯客观实证记录（OpenAlex 被引 `12,670` 次 / Crossref 被引 `10,394` 次；`0 / 34` 既有纠错通告），含 **3** 例完全公开的可复现基准（`CNS-01`–`CNS-03`）与 **31** 例 COPE 保密托管 256 位加盐 SHA-256 承诺（`CNS-04`–`CNS-34`）。
-  - [`02_Position_Note_Automated_Verification_CN.pdf`](advisory-2026-11-28/02_Position_Note_Automated_Verification_CN.pdf)（[EN](advisory-2026-11-28/02_Position_Note_Automated_Verification_EN.pdf)）——两页技术倡议书：《给 AI 时代的科研套上马鞍：关于建立自动化代码与源数据投前核验机制的技术倡议》。
-  - [`reproduce_3_exemplars.py`](advisory-2026-11-28/reproduce_3_exemplars.py) 与 [`verify_salted_commitment.py`](advisory-2026-11-28/verify_salted_commitment.py)——零依赖独立验真脚本。
+  - [`01_CNS_34_Empirical_Register_CN.pdf`](advisory-2026-11-28/01_CNS_34_Empirical_Register_CN.pdf)（[EN](advisory-2026-11-28/01_CNS_34_Empirical_Register_EN.pdf) | [CSV](advisory-2026-11-28/01_CNS_34_Empirical_Register.csv)）：纯客观实证记录（OpenAlex 被引 `12,670` 次 / Crossref 被引 `10,394` 次；`0 / 34` 既有纠错通告），含 **3** 例完全公开的可复现基准（`CNS-01`–`CNS-03`）与 **31** 例 COPE 保密托管 256 位加盐 SHA-256 承诺（`CNS-04`–`CNS-34`）。
+  - [`02_Position_Note_Automated_Verification_CN.pdf`](advisory-2026-11-28/02_Position_Note_Automated_Verification_CN.pdf)（[EN](advisory-2026-11-28/02_Position_Note_Automated_Verification_EN.pdf)）：两页技术倡议书《给 AI 时代的科研套上马鞍：关于建立自动化代码与源数据投前核验机制的技术倡议》。
+  - [`reproduce_3_exemplars.py`](advisory-2026-11-28/reproduce_3_exemplars.py) 与 [`verify_salted_commitment.py`](advisory-2026-11-28/verify_salted_commitment.py)：零依赖独立验真脚本。
 - **闭源与开源论文缺陷率等价：** 对不开源代码的临床论文出版商 `.xlsx` 附表进行核验，检出缺陷率与开源论文完全一致（`2.07%` 对比 `2.20%`，Fisher 精确检验 *P* = 1.000）。
 - **药物—靶点亲和力（DTA）六年基准谱系溯源：** [doi:10.5281/zenodo.24594135](https://doi.org/10.5281/zenodo.24594135)（追踪 `12` 个仓库、累计 `2,489` 次引用）。
 - **建设性修复实例：** 向临床风险计算器 `CKMAIcalc` 团队私下提交逐行性别编码反转与 `abs()` 吞符号报告后，对方在 6 小时内完成验证并上线代码热修复（[doi:10.5281/zenodo.24527280](https://doi.org/10.5281/zenodo.24527280)）。
@@ -57,7 +56,7 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ## 零基础手把手使用指南（无需编程基础，3 分钟上手）
 
-不管您是准备投稿的硕博生、临床医生、湿实验研究者，还是需要核查稿件的审稿人与期刊编辑，都不需要阅读源码或编写配置。只要电脑里有 **Python 3.10 或更高版本**，无需独立显卡、无需申请任何大模型 API Key，**扫描全程 100% 本地断网离线运行——您的未发表手稿、患者数据表与代码绝不会离开本地电脑半步。**
+不管您是准备投稿的硕博生、临床医生、湿实验研究者，还是需要核查稿件的审稿人与期刊编辑，都不需要阅读源码或编写配置。只要电脑里有 **Python 3.10 或更高版本**，无需独立显卡、无需申请任何大模型 API Key，**扫描全程 100% 本地断网离线运行，您的未发表手稿、患者数据表与代码绝不会离开本地电脑半步。**
 
 ### 第一步：安装环境（仅首次需要，约 1 分钟）
 
@@ -127,7 +126,7 @@ sciaudit "D:\审稿复核\Submission_2026_08"
 
 #### 示例 A：未检出异常（干净通过）
 ```text
-SciAudit v1.0.1 | Target: D:\论文自查\clean_study
+SciAudit v1.1.0 | Target: D:\论文自查\clean_study
 Active profiles : clinical
 Files scanned   : 6 (skipped: 0, ignored dirs: 0, runtime: 184.2 ms)
 Alerts          : 0 total (CRITICAL=0, HIGH=0, MEDIUM=0, LOW=0)
@@ -137,7 +136,7 @@ Priority triage : P0=0, P1=0, P2=0 (high-confidence P0+P1=0)
 
 #### 示例 B：检出具体问题（含代码数据泄露 + 论文正文 P 值复算矛盾）
 ```text
-SciAudit v1.0.1 | Target: D:\审稿复核\Submission_2026_08
+SciAudit v1.1.0 | Target: D:\审稿复核\Submission_2026_08
 Active profiles : clinical, doc_axioms
 Files scanned   : 4 (skipped: 0, ignored dirs: 0, runtime: 412.6 ms)
 Alerts          : 2 total (CRITICAL=2, HIGH=0, MEDIUM=0, LOW=0)
@@ -190,9 +189,9 @@ sciaudit "D:\审稿复核\Submission_2026_08" --sarif audit_report.sarif
 - **问：把未发表的在审论文或医院临床数据表喂给它安全吗？会不会后台上传？**
   **答：完全安全。** SciAudit 只是本地静态分析脚本，不含任何联网遥测或大模型接口调用。您可以直接断开电脑 Wi-Fi / 网线运行，速度与结果分毫不差。
 - **问：提示 `No supported files were scanned`（扫描文件数为 0）是怎么回事？**
-  **答：** 最常见有两种原因：① 表格是二十年前的旧版 Excel 97–2003 `.xls` 格式——用 Excel 或 WPS 打开「另存为」现代 `.xlsx` 格式即可；② PDF 是纯图片影印件（鼠标无法选中文字）——需先做文字识别（OCR），或直接扫描原 Word `.docx` / `.xml` 稿件。
+  **答：** 最常见有两种原因：① 表格是二十年前的旧版 Excel 97–2003 `.xls` 格式，用 Excel 或 WPS 打开「另存为」现代 `.xlsx` 格式即可；② PDF 是纯图片影印件（鼠标无法选中文字），需先做文字识别（OCR），或直接扫描原 Word `.docx` / `.xml` 稿件。
 - **问：手头暂时没有现成论文或代码包，怎么马上试一下装没装好？**
-  **答：** 如果克隆了本仓库源码，可运行 `python -m unittest discover -s tests` 跑一遍内置的 157 项自检测试；或者复制下面两行拉取公开顶刊案例（*Science* 2020, `CNS-01`）现场体验秒级检出效果：
+  **答：** 如果克隆了本仓库源码，可运行 `python -m unittest discover -s tests` 跑一遍内置的 169 项自检测试；或者复制下面两行拉取公开顶刊案例（*Science* 2020, `CNS-01`）现场体验秒级检出效果：
   ```bash
   git clone --depth 1 https://github.com/emergent-epidemics/covid19_npi_china.git ../cns01_demo
   python -m sciaudit scan ../cns01_demo --mode fast-gate
@@ -231,7 +230,7 @@ python -m sciaudit scan ../paper-repo --profiles ./my_custom_profile.yaml
 | `materials_chem` | 材料科学、化学信息学、QSAR/ADMET、催化与晶体 | 随机切分把同一分子、Murcko 骨架、多晶型或化学式（`SMILES`、`InChI`、`mp_id`）同时分进训练与测试集；切分前做全局归一化或描述符筛选；拿测试集调参或早停；带隙、密度、晶胞体积为负或转化效率超 100% 等违背物理常识的数值（自动放行形成能、`logP` 等合法负值）。 | Python | `python -m sciaudit scan ../repo --profiles materials_chem` |
 | `omics_bio` | 单细胞测序、多组学、GWAS/EWAS、蛋白组与生物序列 | 同一供体或患者（`donor_id`、TCGA 编号）的细胞或样本跨集泄露；切分前做批次校正（带结局变量的 `ComBat`、`Harmony`、`Seurat` 整合）；在全队列上跑差异表达 DEG 或火山图提前筛特征；训练与测试集之间存在未按同源聚类的重复或近源序列。 | Python、R，外加配对 `.fasta`/`.fa`/`.faa`/`.fna` 序列文件 | `python -m sciaudit scan ../repo --profiles omics_bio` |
 | `geo_env_ts` | 气候、遥感、水文、生态与时间序列预测 | 忽略观测站点、流域或空间网格（`station_id`、`basin_id`）直接随机划分；时序穿越泄露（切分前在全序列上跑 `VMD`/`EMD`/`STL` 分解、随机打乱重叠滑动窗口）；测试集早停调参；水文与遥感物理边界越界（`NSE > 1`、`KGE > 1`、`NDVI` 超出 `[-1, 1]`、负降水或负径流）。 | Python、R、MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles geo_env_ts` |
-| `neuro_psych_econ` | 脑电/磁共振神经影像、心理学与计量经济学/因果推断 | 同一被试或面板个体（`subject_id`、`firm_id`）的多轮试次或面板期数跨集泄露；EEG/fMRI 预处理泄露；心理学报告统计量算术自洽核验（`GRIM`、`GRIMMER` 与 `statcheck` p 值重算）；计量面板与因果推断常见数据泄露模式。 | Python、R、Stata (`.do`)、MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
+| `neuro_psych_econ` | 脑电/磁共振神经影像、心理学与计量经济学/因果推断 | 同一被试或面板个体（`subject_id`、`firm_id`）的多轮试次或面板期数跨集泄露；EEG/fMRI 预处理泄露；心理学报告统计量算术自洽核验（离散量表均值/标准差粒度核验与检验统计量 p 值精确重算）；计量面板与因果推断常见数据泄露模式。 | Python、R、Stata (`.do`)、MATLAB (`.m`) | `python -m sciaudit scan ../repo --profiles neuro_psych_econ` |
 | `ai_cv_nlp` | 深度学习、计算机视觉、NLP/大模型、图神经网络与语音 | 切分前做 `SMOTE`/过采样、全集拟合分词器或 `TF-IDF` 词表、离线图像或音频增强后再划分；拿测试集挑最佳权重或将验证集直接指向测试集（`val = test`）；跨集混入重复图文或音频克隆样本；评价指标越界（`BLEU`、`ROUGE`、`mIoU`、`Top-K`）。 | Python，外加 `.jsonl`/`.ndjson` 数据集文件 | `python -m sciaudit scan ../repo --profiles ai_cv_nlp` |
 | `physics_compmath` | 物理、天体物理、量子机器学习、分子动力学与 PDE/PINN | 同一条分子动力学轨迹的帧或同一天体源（`traj_id`、`gaia_id`）跨集泄露；PINN 与神经算子求解泄露；量子与 MCMC 约束违规（保真度超 1、负纠缠熵、`CHSH` 超出 Tsirelson 界 `2*sqrt(2)`）；基础物理定律违背（负开尔文温度、透射率或反照率越界、相对论速度 `abs(v/c) > 1`）。 | Python | `python -m sciaudit scan ../repo --profiles physics_compmath` |
 
@@ -260,11 +259,11 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 ---
 
-## 核心架构 (`v1.0.1`)
+## 核心架构 (`v1.1.0`)
 
 1. **模块化七大学科与文档静态内核 (`sciaudit/`)：**
-   - 覆盖 `clinical`、`materials_chem`、`omics_bio`、`geo_env_ts`、`neuro_psych_econ`、`ai_cv_nlp`、`physics_compmath` 与 `doc_axioms`，共拆分为 69 个模块化 Python 文件（全库单文件均严格低于 1,600 行，核心零重依赖，原生支持直接扫描 `.zip` 压缩包）。
-   - 内置 `O(1)` 内存占用的流式 `ET.iterparse()` XML 解析器与分级 `.xlsx` 熔断保护（Fast-Gate 仓库扫描上限 `8 MB`，标准/独立源数据核验上限 `18 MB`），无需安装 `openpyxl` 或 `pandas` 即可直接解析多工作表 Excel/CSV。
+   - 覆盖 `clinical`、`materials_chem`、`omics_bio`、`geo_env_ts`、`neuro_psych_econ`、`ai_cv_nlp`、`physics_compmath` 与 `doc_axioms`，共拆分为 71 个模块化 Python 文件（全库单文件均严格低于 1,600 行，核心零重依赖，原生支持直接扫描 `.zip` 压缩包）。
+   - 内置 `O(1)` 内存占用的流式 `ET.iterparse()` XML 解析器与分级 `.xlsx` 熔断保护（Fast-Gate 仓库扫描上限 `8 MB`，标准/独立源数据核验上限 `18 MB`），无需安装 `openpyxl` 或 `pandas` 即可直接解析多工作表 Excel/CSV 及底层公式（`CORE-STAT-006`）。
 2. **声明式 YAML 规则引擎与多语言结构化词法器 (`sciaudit/core/rule_dsl.py` + `sciaudit/core/script_ast.py`)：**
    - 为 R、MATLAB、Stata 提供区分矩阵转置、跨行括号/续行拼接与块注释剥离的结构化词法与函数级作用域数据流追踪（`tabular_bound`、`ast_call`、`source_sink`、`lang_pattern`、`lang_binding`）。
    - 自动加载内置规则包（`scientific_axioms_builtin.yaml`、`ml_leakage_builtin.yaml`），并支持通过 `--rules` 挂载外部规则。
@@ -282,7 +281,7 @@ python -m sciaudit scan ../paper-repo --no-recursive
 
 | 验证套件 | 结果 |
 |---|---|
-| 单元测试套件 (`tests/`) | **157 / 157 PASS**（`0` 失败；含 `DOC-STAT-006`、锁表号 `TRI-MODAL-002`、`.zip` 直扫、SARIF 与模块化门禁） |
+| 单元测试套件 (`tests/`) | **169 / 169 PASS**（`0` 失败；含 `CORE-STAT-006` 公式核验、跨列/辅助函数污点追踪、`DOC-STAT-006`、`TRI-MODAL-002`、`.zip` 直扫、SARIF 与模块化门禁） |
 | 六大学科合成回归基准 (`benchmarks/run_*_benchmark.py`) | **2,400 / 2,400 (`F1 = 1.0000`, 0 FP, 0 FN)** |
 | 真实归档仓库回归基线 (`benchmarks/REGRESSION_BASELINE_v1.0.1.json`) | **257 / 257（100.0% 归档一致性，0 崩溃；53 个多语言仓库逐条差分 `336 vs 336 = 0 漂移`）** |
 | 1,200 个真实未见 Q1 仓库消融 (`standard` 模式) | **0 崩溃**，**`52 / 52`（100.0% 野生召回）**，**`86.7%`** 自动放行，误报 **`-61.0%`**，中位耗时 **`2.67s`** |

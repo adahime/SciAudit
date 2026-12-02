@@ -5,7 +5,7 @@
    - Inter-procedural `PROVEN_VAL` disambiguation (`def eval_fn(test_loader)` called only with `val_loader`)
    - Nested vendored subrepo dead-file pruning (`src/pkg/models/VendorRepo/...`)
    - YAML disabled flag (`TEST.EVAL: False`) & val-backed test loader config (`split: val`)
-3. Ruff-grade Certainty Tiering (`--mode strict-ci | standard | full`)
+3. Deterministic Three-Tier Certainty Gating (`--mode strict-ci | standard | full`)
 4. Modular domain subpackages (max domain file < 2,000 LOC) & strict Python stdlib + NumPy only invariant
 5. Surgical empirical FP guards (CamelCase `TestDataset`, chemical R1/R2/R3 substituents, paired-zero CI,
    median vs sibling mean CI, helper MCMC burn-in, 2D plotting-only PCA, non-ML `.shift(-1)` / `lead()`)
@@ -25,7 +25,7 @@ from sciaudit.core.rule_dsl import load_rule_file
 
 class TestV1NextGenArchitecture(unittest.TestCase):
     def test_version_is_v1_alpha(self) -> None:
-        self.assertTrue(sciaudit.VERSION.startswith("1.0."))
+        self.assertTrue(sciaudit.VERSION.startswith(("1.0.", "1.1.")))
 
     def test_modular_domain_files_under_2000_loc_and_zero_heavy_deps(self) -> None:
         pkg_root = Path(sciaudit.__file__).resolve().parent
