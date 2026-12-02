@@ -1,5 +1,5 @@
 name: "SciAudit Research Integrity Gate"
-description: "Deterministic static analysis & Source-Data statistical auditing for scientific codebases (Python stdlib + NumPy)."
+description: "Deterministic static analysis for scientific code, .xlsx/.csv Source Data, and manuscripts (Python stdlib + NumPy)."
 author: "Xingyu Zhang"
 
 branding:

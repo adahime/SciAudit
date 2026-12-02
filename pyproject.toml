@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sciaudit"
 version = "1.1.0"
-description = "Deterministic cross-discipline scientific ML & Source-Data static analyzer (Python stdlib + NumPy only)."
+description = "Deterministic cross-discipline static analyzer for scientific code, Source Data (.xlsx/.csv formulas & bounds), and manuscripts (Python stdlib + NumPy only)."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 authors = [

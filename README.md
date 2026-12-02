@@ -8,26 +8,26 @@
 
 **English** | [简体中文](README_CN.md) | [Changelog](CHANGELOG.md)
 
-**Deterministic static analyzer for scientific machine-learning code and supplementary `.xlsx`/`.csv` Source Data — built strictly on the Python standard library and NumPy.**
+**Deterministic static analyzer for scientific code, supplementary `.xlsx`/`.csv` Source Data (including live formulas), and full-text manuscripts (`.pdf`/`.docx`/`.xml`/`.html`), built strictly on the Python standard library and NumPy.**
 
 > **Zero untrusted code execution · Zero LLM calls · Zero heavy dependencies · Offline CPU-only (~2.7s median standard / faster Fast-Gate) · Open Source (`Apache-2.0`)**
 
 > [!IMPORTANT]
-> **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit` — the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent, multi-language (`Python`, `R`, `MATLAB`, `Stata`, and `.xlsx`/`.csv` Source Data) analyzer with no affiliation to that package. Install this project directly from GitHub (works even without `git` installed):
+> **Install & Package Name Disambiguation:** Do **not** run `pip install sciaudit`, as the PyPI name `sciaudit` belongs to an earlier, unrelated Python ML linter (`lbhoffnung/SciAudit`, `v0.1.0`, published March 2026). This repository (`adahime/SciAudit`) is an independent static verification engine covering multi-language scientific code (`Python`, `R`, `MATLAB`, `Stata`, `Jupyter`, `R Markdown`), `.xlsx`/`.csv` Source Data (values and live formulas), full-text manuscripts (`.pdf`, `.docx`, `.xml`, `.html`), and `.zip` supplementary bundles, with no affiliation to that package. Install directly from GitHub (works even without `git` installed):
 > ```bash
-> # No Git required:
+> # No Git required (append `pdfplumber pypdf` to also parse .pdf manuscripts):
 > pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
 > # Or via Git:
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
 
-SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and multi-sheet Excel/CSV Source Data workbooks to detect verifiable mechanical defects — pre-split scaling/SMOTE leakage, test-set early stopping or hyperparameter selection, missing patient/spatial/scaffold grouping keys, rank-vs-index substitutions, and impossible statistical or confidence-interval bounds — before peer review begins.
+SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, multi-sheet Excel/CSV Source Data workbooks, full-text manuscripts (`.pdf`, `.docx`, JATS `.xml`, `.html`), and unextracted `.zip` bundles to catch verifiable mechanical defects before peer review begins: pre-split scaling or oversampling leakage, test-set early stopping or hyperparameter tuning, missing patient/spatial/scaffold grouping keys, stale or truncated `.xlsx` formulas, inconsistent inline test statistics and *P*-values, and contradicted manuscript-to-code or table-to-Source-Data claims.
 
 ### What SciAudit IS for:
 - Scanning scientific paper code repositories (`Python`, `R`, `MATLAB`, `Stata`, `Jupyter`, `R Markdown`)
-- Verifying supplementary `.xlsx` / `.csv` Source Data workbooks — even when a paper's code is closed
-- Catching train-test leakage, broken statistical formulas, and impossible physical bounds in ~3 seconds before submission
-- Saving peer reviewers and editors from reading 3,000-line analysis scripts by eyeball at 2 a.m.
+- Auditing full-text manuscripts (`.pdf`, `.docx`, `.xml`, `.html`) for inconsistent test statistics, *P*-values, CIs, and percentages, even without code or spreadsheets
+- Verifying supplementary `.xlsx` / `.csv` Source Data workbooks (including underlying `.xlsx` formulas and `.zip` archives) and cross-checking them against manuscript tables and Methods claims
+- Catching train-test leakage, broken statistical formulas, and impossible physical bounds in ~3 seconds before submission, saving reviewers and editors from reading 3,000-line scripts by eyeball at 2 a.m.
 
 ### What SciAudit is NOT for:
 - Detecting "AI-generated text" percentages
@@ -98,7 +98,7 @@ sciaudit "D:\Papers\manuscript.pdf"
 ```
 
 #### 2. Check a Source Data Spreadsheet (`.xlsx`, `.csv`, `.tsv`)
-Works even on closed-code papers without Microsoft Excel or `pandas` installed. Inspects multi-sheet workbooks for out-of-range probabilities/*P*-values, zero-width confidence intervals, unresolved formula errors (`#REF!`, `#DIV/0!`), and contradictory metrics across sheets:
+Works even on closed-code papers without Microsoft Excel or `pandas` installed. Inspects multi-sheet workbooks for stale or overwritten `.xlsx` formula caches, truncated or drifted summary ranges (`CORE-STAT-006`), out-of-range probabilities/*P*-values, zero-width confidence intervals, unresolved formula errors (`#REF!`, `#DIV/0!`), and contradictory metrics across sheets:
 ```bash
 sciaudit "D:\Papers\Source_Data_Fig2.xlsx"
 ```

@@ -8,26 +8,26 @@
 
 [English](README.md) | **简体中文** | [版本更新历程](CHANGELOG.md)
 
-**面向科研机器学习代码与 `.xlsx`/`.csv` 源数据附表（Source Data）的确定性静态核验引擎，完全基于 Python 标准库与 NumPy 构建。**
+**面向科研代码、`.xlsx`/`.csv` 源数据附表（含底层公式）与论文手稿全文（`.pdf`/`.docx`/`.xml`/`.html`）的确定性静态核验引擎，完全基于 Python 标准库与 NumPy 构建。**
 
 > **零不可信代码执行 · 零大模型调用 · 零重型第三方依赖 · 纯 CPU 离线秒级运行（标准模式中位 ~2.7s / Fast-Gate 更快） · 开源协议 `Apache-2.0`**
 
 > [!IMPORTANT]
-> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`，PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的多语言（`Python`、`R`、`MATLAB`、`Stata` 及 `.xlsx`/`.csv` 源数据附表）静态核验引擎，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库（**无需安装 Git** 也可直接装）：
+> **安装提示与同名包消歧义：** 请**不要**直接执行 `pip install sciaudit`，PyPI 上的 `sciaudit` 属于一个更早发布的无关 Python 轻量级 ML 检查工具（`lbhoffnung/SciAudit`，`v0.1.0`，2026 年 3 月发布）。本仓库（`adahime/SciAudit`）为独立开发的全栈科研静态核验引擎，覆盖多语言代码（`Python`、`R`、`MATLAB`、`Stata`、`Jupyter`、`R Markdown`）、`.xlsx`/`.csv` 源数据附表（数值与底层公式）、论文手稿全文（`.pdf`、`.docx`、`.xml`、`.html`）及 `.zip` 补充材料包，与前述 PyPI 包无任何隶属关系。请直接从 GitHub 安装本仓库（**无需安装 Git** 也可直接装）：
 > ```bash
-> # 免 Git 一行安装（推荐 Windows / Anaconda 用户）：
+> # 免 Git 一行安装（如需解析 .pdf 手稿可在末尾追加 pdfplumber pypdf）：
 > pip install "https://github.com/adahime/SciAudit/archive/refs/heads/main.zip"
 > # 或通过 Git 安装：
 > pip install "git+https://github.com/adahime/SciAudit.git"
 > ```
 
-SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R、R Markdown、Jupyter Notebook、MATLAB、Stata 以及多工作表 Excel/CSV 源数据文件，在同行评审开始前揪出可复现的机械性缺陷：划分前全局归一化/SMOTE 泄露、拿测试集早停或调参、漏掉患者/空间站点/分子骨架分组隔离、`order()` 误代 `rank()` 等指标替换错误，以及违背数学或物理定律的统计量与置信区间越界。
+SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R、R Markdown、Jupyter Notebook、MATLAB、Stata、多工作表 Excel/CSV 源数据附表、论文手稿全文（`.pdf`、`.docx`、JATS `.xml`、`.html`）以及未解压的 `.zip` 补充材料包，在同行评审开始前揪出可复现的机械性缺陷：划分前全局归一化或过采样泄露、拿测试集早停或调参、漏掉患者/空间站点/分子骨架分组隔离、`.xlsx` 底层公式与缓存数值矛盾或汇总漏行、正文统计检验量与 P 值复算不拢，以及论文声明、正表与代码或源数据之间的前后矛盾。
 
 ### 这款软件可以用来：
 - 扫描科研论文代码仓库（`Python`、`R`、`MATLAB`、`Stata`、`Jupyter`、`R Markdown`）
-- 核验出版商托管的 `.xlsx` / `.csv` 源数据附表（哪怕论文没开源代码也能查）
-- 在投稿或审稿前 3 秒揪出训练—测试集泄露、统计公式乌龙与违背物理常识的越界数值
-- 拯救审稿人与编辑部凌晨两点肉眼硬啃三千行分析脚本的发际线
+- 直接核查论文手稿全文（`.pdf`、`.docx`、`.xml`、`.html`）里的检验统计量、P 值、置信区间与百分比算术，哪怕既没开源代码也没附表也能审
+- 核验出版商托管的 `.xlsx` / `.csv` 源数据附表（含底层公式与 `.zip` 压缩包直扫），并与论文正表及 Methods 声明自动交叉对账
+- 在投稿或审稿前 3 秒揪出训练与测试集泄露、统计公式乌龙与违背物理常识的越界数值，拯救审稿人与编辑部凌晨两点肉眼硬啃三千行分析脚本的发际线
 
 ### 这款软件不能用来：
 - 检测论文 AI 率
@@ -98,7 +98,7 @@ sciaudit "D:\论文自查\manuscript.pdf"
 ```
 
 #### 场景 2：单审源数据表格（`.xlsx` / `.csv` / `.tsv`）
-即使论文不开源代码，只要期刊附带了 Source Data 表格即可直接核查（无需电脑安装 Excel 或 `pandas`），自动排查概率/P 值越界、零宽度假置信区间、未清除的公式报错符（`#REF!` / `#DIV/0!`）以及多工作表同模型数据前后矛盾：
+即使论文不开源代码，只要期刊附带了 Source Data 表格即可直接核查（无需电脑安装 Excel 或 `pandas`），自动排查 `.xlsx` 底层公式与显示缓存数值矛盾、公式拖拽错列或汇总区间漏行（`CORE-STAT-006`）、概率/P 值越界、零宽度假置信区间、未清除的公式报错符（`#REF!` / `#DIV/0!`）以及多工作表同模型数据前后矛盾：
 ```bash
 sciaudit "D:\论文自查\Source_Data_Fig2.xlsx"
 ```
