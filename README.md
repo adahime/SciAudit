@@ -36,8 +36,8 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, and m
 
 ### What's New in v1.1.0 ([full changelog](CHANGELOG.md))
 - Live `.xlsx` formula auditing (`CORE-STAT-006`): verifies underlying spreadsheet formulas against cached display values and flags truncated or drifted summary ranges without extra dependencies.
-- Deeper DataFrame and helper taint tracking: catches pre-split leakage routed through column slices, `concat` pipelines, and wrapper functions while keeping row-wise transforms clean.
-- Multi-group cohort count checks (`DOC-STAT-005`), plus full `v1.0.1` `.zip` direct scanning, `DOC-STAT-006` test recalculation, and `--sarif` click-to-line support.
+- Deeper DataFrame and helper taint tracking: catches pre-split leakage routed through column assignments, `concat`-then-slice pipelines, and splitting helpers while ignoring unused scaled copies and mask indexing.
+- Manuscript XML and multi-row table hardening: adds nested JATS XML table isolation, split-column CI pairing, scientific-notation superscript folding, and `rowspan`/`colspan` header alignment, alongside full `v1.0.1` `.zip` scanning, `DOC-STAT-006` recalculation, and `--sarif` click-to-line support.
 
 ---
 

@@ -5,15 +5,15 @@
 Changes since v1.0.1:
 
 - Live Excel formula verification (CORE-STAT-006): streams OOXML cell formulas and expands shared-formula ranges in .xlsx files using only the Python standard library, catching stale or manually overwritten cached values, drifted or truncated peer ranges across rows and columns, and newly inserted revision rows omitted from summary totals.
-- Column-level and helper-function taint tracking: tracks pre-split feature transformations across DataFrame column assignments, concat pipelines, and single-hop helper functions, while recognizing row-wise independent transforms (such as Normalizer, FunctionTransformer, and Binarizer) to prevent false alarms.
-- Multi-group sample-size reconciliation (DOC-STAT-005): expands cohort and subgroup count checks across multi-arm tables and manuscript text, with stricter filtering for age brackets, dosing schedules, and calendar year spans.
+- Column-level and helper-function taint tracking: tracks pre-split statistical reductions and feature transformations across DataFrame column assignments, concat-then-slice pipelines, and same-file splitting helpers, while ignoring unused scaled copies, variable reassignments, and boolean mask indexing to prevent false alarms.
+- Manuscript XML and table parser hardening: isolates nested JATS XML tables inside body paragraphs, pairs adjacent point-estimate and bracketed confidence-interval columns, folds scientific-notation superscripts in XML and HTML, aligns multi-row rowspan and colspan headers, and suppresses false alarms on downward directional prose paired with negative intervals.
 - Engine hardening and test suite expansion: aligns Excel exponentiation and unary minus precedence with native spreadsheet semantics, protects deterministic P0 formula alerts from domain keyword suppression, and expands the built-in test suite from 157 to 169 tests across 71 modules (all strictly under 1,600 lines).
 
 更新内容（对比 v1.0.1）：
 
 - 新增 Excel 底层公式与缓存值一致性核验（CORE-STAT-006），仅依赖 Python 标准库流式解析 .xlsx 内的公式节点并自动展开共享公式，直接揪出人工改数后未重算的陈旧缓存值、同行同列公式拖拽错位或区间截断，以及返修补录数据行漏进汇总公式的问题。
-- 升级跨列切片与单跳辅助函数的数据流追踪，覆盖按列赋值、表格拼接及外层封装函数中的切分前预处理泄露，同时自动放行逐行独立变换以减少误报。
-- 扩展论文正文与多组亚组样本量对账（DOC-STAT-005），支持多臂分组计数相加核验，并收紧对年龄段、给药周期与年份区间的过滤边界。
+- 升级按列归约、表格拼接切片与同文件切分辅助函数的数据流追踪，覆盖按列均值插补、先合并训练测试集再切片训练及封装函数内的切分前特征泄露，同时自动忽略未使用的缩放副本、变量重赋值与布尔掩码索引以减少误报。
+- 强化全文 XML 与复杂统计表格解析，支持隔离段落内嵌 JATS XML 表格、自动配对相邻两列分离的点估计与括号置信区间、折叠 XML 与 HTML 科学计数法上标、对齐跨行跨列多级表头，并消除正文负向下降表述配负值区间时的误报。
 - 补齐算术细节与测试覆盖，对齐原生电子表格的乘方与负号运算优先级，为确定性公式告警增加学科通配词免抑制保护，内置自检测试由 157 项扩充至 169 项（共 71 个模块，单文件均低于 1,600 行）。
 
 ## v1.0.1 (2026-12-01)
