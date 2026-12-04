@@ -1,47 +1,18 @@
 """Modular domain submodule `physics_compmath.phy003_quantum_mcmc` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    _PCT_HDR_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     Path,
     ProfileSpec,
     Sequence,
     TableData,
-    _PCT_HDR_RE,
     _collect_names,
     _collect_names_and_attrs,
     _eval_const_scalar,
@@ -63,7 +34,6 @@ from .phy002_pinn import (
     _expr_refs_test,
     _expr_refs_train,
 )
-
 
 # =============================================================================
 # 4. PHY-003: Quantum Mechanics Axiom Violations & Unburned/IID MCMC/MD Error Bars
@@ -167,7 +137,7 @@ def check_phy003_tabular(
         headers = [h.strip() for h in tbl.headers]
         tbl_ctx = f"{tbl.name} {' '.join(tbl.caption_lines[:3])}"
 
-        def _audit_series(label: str, kind: str, parsed: list[tuple[int, float, bool]], loc: str, row_labels: dict[int, str]) -> None:
+        def _audit_series(label: str, kind: str, parsed: list[tuple[int, float, bool]], loc: str, row_labels: dict[int, str], _tbl: TableData = tbl) -> None:
             if not parsed:
                 return
             bad: list[dict[str, Any]] = []
@@ -215,10 +185,10 @@ def check_phy003_tabular(
                         priority="P0",
                         title=title,
                         message=(
-                            f"{len(bad)} value(s) in `{label}` of '{tbl.name}' violate quantum mechanics "
+                            f"{len(bad)} value(s) in `{label}` of '{_tbl.name}' violate quantum mechanics "
                             f"axioms (e.g., row {ex['row']} reports {ex['value']:g})."
                         ),
-                        file=tbl.source_file or tbl.name,
+                        file=_tbl.source_file or _tbl.name,
                         location=loc,
                         evidence={
                             "violation_type": vtype,
@@ -485,7 +455,7 @@ def check_phy003_code(doc: CodeDocument) -> list[Alert]:
                         if mat is not None:
                             _check_density_matrix_axioms(mat, tname, lineno, doc, _emit)
         elif isinstance(node, ast.Dict):
-            for k_n, v_n in zip(node.keys, node.values):
+            for k_n, v_n in zip(node.keys, node.values, strict=False):
                 if isinstance(k_n, ast.Constant) and isinstance(k_n.value, str):
                     v_num = _eval_real_literal(v_n)
                     if v_num is not None:

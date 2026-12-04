@@ -9,10 +9,10 @@
 from __future__ import annotations
 
 import ast
-from collections import defaultdict
-from pathlib import Path
 import tempfile
 import unittest
+from collections import defaultdict
+from pathlib import Path
 
 import sciaudit
 from sciaudit.core import ast_utils

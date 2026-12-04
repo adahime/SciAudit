@@ -6,12 +6,13 @@ Pure Python standard library only (zero heavy dependencies).
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
 import json
 import os
-from pathlib import Path
 import re
-from typing import Any, Callable, Literal
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
 
 Severity = Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"]
 Priority = Literal["P0", "P1", "P2"]

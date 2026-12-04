@@ -18,37 +18,65 @@ Implements 4 deterministic forensic rules:
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import math
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
 
 import numpy as np
 
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, TableData
-from functools import partial
 from ...core.ast_utils import (
     classify_split_label as _ast_classify_split_label,
+)
+from ...core.ast_utils import (
     collect_names as _collect_names,
+)
+from ...core.ast_utils import (
     collect_names_and_attrs as _collect_names_and_attrs,
+)
+from ...core.ast_utils import (
     collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
+)
+from ...core.ast_utils import (
     extract_assign_targets as _ast_extract_assign_targets,
+)
+from ...core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ...core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
+)
+from ...core.ast_utils import (
     is_constant_false as _is_constant_false,
+)
+from ...core.ast_utils import (
     is_constant_true as _is_constant_true,
+)
+from ...core.ast_utils import (
     is_inside_pipeline as _ast_is_inside_pipeline,
+)
+from ...core.ast_utils import (
     norm_header as _norm_header,
+)
+from ...core.ast_utils import (
     pair_train_test_tables as _ast_pair_train_test_tables,
+)
+from ...core.ast_utils import (
     parse_r_statements as _ast_parse_r_statements,
+)
+from ...core.ast_utils import (
     raw_cell as _ast_raw_cell,
-    split_r_comment as _split_r_comment,
+)
+from ...core.ast_utils import (
     stem_key as _ast_stem_key,
+)
+from ...core.ast_utils import (
     walk_live_nodes as _walk_live_nodes,
 )
+from ...io_utils import extract_numeric_matrix
+from ...types import Alert, CodeDocument, TableData
 
 DOMAIN_NAME = "neuro_psych_econ"
 MODULE_NAME = "neuro_psych_econ"
@@ -711,3 +739,43 @@ def _strip_stata_block_comments_and_extract(source: str) -> list[StataStatement]
 
     _flush()
     return stmts
+
+__all__ = [
+    "Alert",
+    "Any",
+    "CodeDocument",
+    "DOMAIN_NAME",
+    "MODULE_NAME",
+    "MatlabStatement",
+    "RStatement",
+    "Sequence",
+    "StataStatement",
+    "TableData",
+    "_FOLD_COL_RE",
+    "_SPLIT_COL_RE",
+    "_ast_raw_cell",
+    "_build_parent_map",
+    "_check_npe_feature_clones",
+    "_classify_split_label",
+    "_collect_names",
+    "_collect_names_and_attrs",
+    "_collect_names_attrs_strings",
+    "_extract_assign_targets",
+    "_get_call_name",
+    "_get_full_attr_name",
+    "_is_constant_false",
+    "_is_constant_true",
+    "_is_inside_loop",
+    "_is_inside_pipeline",
+    "_norm_header",
+    "_pair_train_test_tables",
+    "_parse_matlab_statements",
+    "_parse_r_statements",
+    "_strip_stata_block_comments_and_extract",
+    "_walk_live_nodes",
+    "ast",
+    "canonicalize_subject_id",
+    "math",
+    "partial",
+    "re",
+]

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 import sciaudit
 from sciaudit.core.taint_ast import scan_python_taint

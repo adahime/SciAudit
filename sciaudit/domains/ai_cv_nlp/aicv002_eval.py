@@ -1,45 +1,42 @@
 """Modular domain submodule `ai_cv_nlp.aicv002_eval` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import json
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_boolean_or_filter_expr as _is_boolean_or_filter_expr,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
+from ...core.ast_utils import (
+    is_boolean_or_filter_expr as _is_boolean_or_filter_expr,
+)
+from .aicv002_helpers import (
+    _CAMEL_CLASS_RE,
+    _CONCAT_DATASET_FUNCS,
+    _EARLY_STOP_CALL_RE,
+    _FILE_TRAIN_OR_LOADER_CTX_RE,
+    _HF_ARGS_CLASSES,
+    _HF_TRAINER_CLASSES,
+    _HPO_LIB_OR_TRIAL_RE,
+    _IS_BEST_KW_RE,
+    _IS_BEST_VAR_RE,
+    _MAX_MIN_FUNCS,
+    _MODEL_CALL_NAME_RE,
+    _SCHEDULER_OBJ_RE,
+    _TTA_OR_GRAD_NEEDED_RE,
+    _body_does_model_selection,
+    _calls_eval_mode,
+    _cond_is_metric_cmp_or_flag,
+    _doc_has_bn_or_dropout,
+    _extract_assign_target_labels,
+    _has_no_grad_context,
+    _is_best_flag_expr,
+    _is_best_scalar_target,
+    _is_checkpoint_save_call,
+    _is_disabled_branch_cond,
+    _is_string_format_expr,
+    _is_tta_or_grad_script,
+    _non_best_test_refs,
+    _stmts_have_training_activity,
+)
 from .common import (
-    Alert,
-    Any,
-    CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Path,
-    Sequence,
-    _CKPT_ARG_HINT_RE,
-    _CKPT_SAVE_RECEIVERS,
     _DICT_KEY_LOOP_VAR_RE,
     _EVAL_ALIAS_TARGET_RE,
-    _NON_CKPT_SAVE_RECEIVERS,
     _NON_METRIC_COND_VAR_RE,
     _PURE_TEST_FN_NAME_RE,
     _SPLIT_FUNCS,
@@ -51,6 +48,11 @@ from .common import (
     _TRAIN_VAR_RE,
     _VAL_ALIAS_TARGET_RE,
     _VAL_VAR_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
+    Alert,
+    Any,
+    CodeDocument,
     _collect_names,
     _collect_names_and_attrs,
     _collect_names_outside_slices,
@@ -67,44 +69,6 @@ from .common import (
     _walk_live_nodes,
     ast,
     re,
-)
-
-from .aicv002_helpers import (
-    _EXPLICIT_CKPT_SAVE_CALLS,
-    _SAVE_CALLS,
-    _IS_BEST_VAR_RE,
-    _IS_BEST_KW_RE,
-    _TRAIN_CALL_RE,
-    _BEST_SCALAR_TARGET_RE,
-    _BEST_SCALAR_DISQUALIFY_RE,
-    _MAX_MIN_FUNCS,
-    _BEST_TARGET_RE,
-    _SCHEDULER_OBJ_RE,
-    _EARLY_STOP_CALL_RE,
-    _HF_TRAINER_CLASSES,
-    _HF_ARGS_CLASSES,
-    _CONCAT_DATASET_FUNCS,
-    _BN_DROPOUT_RE,
-    _TTA_OR_GRAD_NEEDED_RE,
-    _MODEL_CALL_NAME_RE,
-    _doc_has_bn_or_dropout,
-    _is_tta_or_grad_script,
-    _cond_allows_early_stop_break,
-    _is_string_format_expr,
-    _is_checkpoint_save_call,
-    _is_best_scalar_target,
-    _extract_assign_target_labels,
-    _is_best_flag_expr,
-    _cond_is_metric_cmp_or_flag,
-    _stmts_have_training_activity,
-    _non_best_test_refs,
-    _body_does_model_selection,
-    _has_no_grad_context,
-    _calls_eval_mode,
-    _CAMEL_CLASS_RE,
-    _FILE_TRAIN_OR_LOADER_CTX_RE,
-    _HPO_LIB_OR_TRIAL_RE,
-    _is_disabled_branch_cond,
 )
 
 
@@ -249,7 +213,7 @@ def _aicv002_handle_assign(
             and isinstance(raw_targets[0], (ast.Tuple, ast.List))
             and isinstance(assign_value, (ast.Tuple, ast.List))
         ):
-            for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts):
+            for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts, strict=False):
                 if isinstance(t_elt, ast.Name) and _VAL_ALIAS_TARGET_RE.match(t_elt.id):
                     _maybe_flag_val_alias(t_elt.id, v_elt, is_unpack=True)
 
@@ -1476,3 +1440,8 @@ def _check_missing_eval_and_no_grad(
                     stmt.lineno,
                     {"pattern": "missing_eval_and_no_grad", "loader": loader_hits[0]},
                 )
+
+__all__ = [
+    "_doc_has_bn_or_dropout",
+    "check_aicv002_code",
+]

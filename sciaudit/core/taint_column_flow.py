@@ -13,18 +13,16 @@ single-file Python preprocessing leakage using pure standard-library AST dataflo
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from .taint_helpers import (
     _GROUP_OR_SCAFFOLD_SPLITTERS,
     _PIPELINE_CONTAINERS,
     _SPLIT_FUNCS,
-    _STATEFUL_PREPROCESSORS,
     _TEST_VAR_RE,
     _TRAIN_VAR_RE,
-    _VAL_ALIAS_TARGET_RE,
     _call_site_is_train_or_disabled,
     _collect_names,
     _collect_names_and_attrs,
@@ -33,7 +31,6 @@ from .taint_helpers import (
     _get_call_name,
     _get_full_attr_name,
     _is_actual_split_call,
-    _is_constant_true,
     _is_inside_pipeline,
 )
 

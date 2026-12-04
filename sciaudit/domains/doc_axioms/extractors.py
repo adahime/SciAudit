@@ -13,16 +13,16 @@ Extracts column-isolated, footnote-cleaned `TextSegment` units from:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from html.parser import HTMLParser
 import importlib
-from pathlib import Path
 import re
 import shutil
 import statistics
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+from dataclasses import dataclass
+from html.parser import HTMLParser
+from pathlib import Path
 
 SUPPORTED_DOC_EXTS: frozenset[str] = frozenset(
     {".pdf", ".xml", ".nxml", ".jats", ".docx", ".html", ".htm"}
@@ -157,10 +157,10 @@ def _expand_xml_rows_grid(rows: list[ET.Element]) -> list[list[str]]:
         row_out: list[str] = []
         col = 0
 
-        def _flush_pending(c: int) -> int:
+        def _flush_pending(c: int, _row_out: list[str] = row_out) -> int:
             while c in pending:
                 rem, ptxt = pending[c]
-                row_out.append(ptxt)
+                _row_out.append(ptxt)
                 if rem > 1:
                     pending[c] = (rem - 1, ptxt)
                 else:
@@ -233,7 +233,7 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
         max_cols = max((len(r) for r in hdr_rows), default=0)
         col_headers: list[str] = []
         for c_i in range(max_cols):
-            parts = []
+            parts: list[str] = []
             for r in hdr_rows:
                 if c_i < len(r) and r[c_i] and (not parts or parts[-1] != r[c_i]):
                     parts.append(r[c_i])
@@ -242,7 +242,7 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
         active_section_stub = ""
         tbody_trs = tw.findall(".//tbody/tr")
         tbody_grid = _expand_xml_rows_grid(tbody_trs)
-        for r_idx, (tr_el, cells) in enumerate(zip(tbody_trs, tbody_grid), 1):
+        for r_idx, (tr_el, cells) in enumerate(zip(tbody_trs, tbody_grid, strict=False), 1):
             non_empty = [c for c in cells if c]
             if not non_empty:
                 continue

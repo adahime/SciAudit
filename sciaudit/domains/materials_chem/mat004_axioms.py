@@ -1,43 +1,18 @@
 """Modular domain submodule `materials_chem.mat004_axioms` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    _NA_TOKENS,
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     Path,
     ProfileSpec,
     Sequence,
     TableData,
-    _NA_TOKENS,
     _ast_to_float_scalar,
     _norm_header,
     _walk_live_nodes,
@@ -46,7 +21,6 @@ from .common import (
     partial,
     re,
 )
-
 
 # =============================================================================
 # 5. MAT-004: Physical Axiom & Metric Sanity Violations
@@ -871,7 +845,7 @@ def check_mat004_code(
         if isinstance(node, ast.Dict):
             dict_ci_lo: dict[str, tuple[float, int]] = {}
             dict_ci_hi: dict[str, tuple[float, int]] = {}
-            for k_node, v_node in zip(node.keys, node.values):
+            for k_node, v_node in zip(node.keys, node.values, strict=False):
                 if not isinstance(k_node, ast.Constant) or not isinstance(k_node.value, str):
                     continue
                 k_str = k_node.value

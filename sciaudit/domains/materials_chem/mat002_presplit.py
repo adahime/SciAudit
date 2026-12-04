@@ -1,38 +1,13 @@
 """Modular domain submodule `materials_chem.mat002_presplit` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     _ast_is_inside_pipeline,
     _collect_names,
     _collect_names_and_attrs,
@@ -54,7 +29,6 @@ from .mat001_splits import (
     _VAL_VAL_TOKENS,
     _extract_assign_targets,
 )
-
 
 # =============================================================================
 # 3. MAT-002: Pre-Split Descriptor Scaling / Imputation / Feature Selection Leakage
@@ -618,8 +592,8 @@ def check_mat002_code(doc: CodeDocument) -> list[Alert]:
                     if split_seen_line is None:
                         split_seen_line = cline
                     used_names: set[str] = set()
-                    for a in call.args:
-                        used_names |= _collect_names(a)
+                    for call_arg in call.args:
+                        used_names |= _collect_names(call_arg)
                     for kw in call.keywords:
                         used_names |= _collect_names(kw.value)
                     leaked = [

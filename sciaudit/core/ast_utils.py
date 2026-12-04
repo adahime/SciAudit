@@ -8,13 +8,15 @@ improvements apply once rather than being duplicated across domain modules.
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
-from functools import lru_cache
 import math
 import os
-from pathlib import Path
 import re
-from typing import AbstractSet, Any, Callable, Sequence
+from collections.abc import Callable, Sequence
+from collections.abc import Set as AbstractSet
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
 from ..types import TableData
 

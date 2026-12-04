@@ -14,41 +14,74 @@ Implements 4 deterministic forensic rules:
 from __future__ import annotations
 
 import ast
+import math
+import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-import math
+from functools import partial
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
 from ...core.ast_utils import (
     classify_split_label as _ast_classify_split_label,
+)
+from ...core.ast_utils import (
     collect_names as _collect_names,
+)
+from ...core.ast_utils import (
     collect_names_and_attrs as _collect_names_and_attrs,
+)
+from ...core.ast_utils import (
     collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_r_delims,
+)
+from ...core.ast_utils import (
     direct_calls_in_stmt as _direct_calls_in_stmt,
+)
+from ...core.ast_utils import (
     extract_assign_targets as _ast_extract_assign_targets,
+)
+from ...core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ...core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
+)
+from ...core.ast_utils import (
     is_constant_false as _is_constant_false,
+)
+from ...core.ast_utils import (
     is_constant_true as _is_constant_true,
+)
+from ...core.ast_utils import (
     is_inside_pipeline as _ast_is_inside_pipeline,
+)
+from ...core.ast_utils import (
     norm_header as _norm_header,
+)
+from ...core.ast_utils import (
     pair_train_test_tables as _ast_pair_train_test_tables,
+)
+from ...core.ast_utils import (
     parse_r_statements as _ast_parse_r_statements,
+)
+from ...core.ast_utils import (
     split_single_table as _ast_split_single_table,
+)
+from ...core.ast_utils import (
     stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
+)
+from ...core.ast_utils import (
     to_float_scalar as _ast_to_float_scalar,
+)
+from ...core.ast_utils import (
     walk_live_nodes as _walk_live_nodes,
 )
+from ...io_utils import extract_numeric_matrix
+from ...types import Alert, CodeDocument, ProfileSpec, TableData
 
 DOMAIN_NAME = "geo_env_ts"
 MODULE_NAME = "geo_env_ts"
@@ -678,3 +711,51 @@ def _parse_matlab_statements(source: str) -> list[ScriptStatement]:
 
     _flush()
     return stmts
+
+__all__ = [
+    "Alert",
+    "Any",
+    "CodeDocument",
+    "Counter",
+    "DOMAIN_NAME",
+    "MODULE_NAME",
+    "Path",
+    "ProfileSpec",
+    "ScriptStatement",
+    "Sequence",
+    "TableData",
+    "_FOLD_COL_RE",
+    "_LAT_COL_RE",
+    "_LON_COL_RE",
+    "_TEMPORAL_COL_RE",
+    "_canonicalize_station_id",
+    "_collect_names",
+    "_collect_names_and_attrs",
+    "_collect_names_attrs_strings",
+    "_direct_calls_in_stmt",
+    "_extract_assign_targets",
+    "_extract_r_call_args",
+    "_get_call_name",
+    "_get_full_attr_name",
+    "_is_constant_false",
+    "_is_constant_true",
+    "_is_inside_pipeline",
+    "_is_strictly_chronological_pair",
+    "_norm_header",
+    "_pair_train_test_tables",
+    "_parse_matlab_statements",
+    "_parse_r_statements",
+    "_parse_temporal_value",
+    "_split_r_assignment",
+    "_split_single_table",
+    "_split_top_level_commas",
+    "_to_float_scalar",
+    "_walk_live_nodes",
+    "ast",
+    "dataclass",
+    "extract_numeric_matrix",
+    "field",
+    "math",
+    "np",
+    "re",
+]

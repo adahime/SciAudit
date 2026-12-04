@@ -22,16 +22,19 @@ from __future__ import annotations
 
 import ast
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
-from ..engine import register_domain_checker
-from ..types import Alert, CodeDocument, DomainCheckContext, TableData
 from ..core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ..core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
 )
+from ..engine import register_domain_checker
+from ..types import Alert, CodeDocument, DomainCheckContext, TableData
 
 _CLINICAL_SCORE_RE = re.compile(
     r"(?:cha2ds2(?:_?vasc)?|chads2?|chadsvasc|meld(?:_?na)?|sofa|qsofa|"
@@ -233,7 +236,7 @@ def _is_binarizing_expr(node: ast.AST) -> bool:
         if cname == "where" and len(node.args) >= 3:
             c1, c2 = node.args[1], node.args[2]
             if isinstance(c1, ast.Constant) and isinstance(c2, ast.Constant):
-                if {c1.value, c2.value} <= {0, 1, 0.0, 1.0, True, False}:
+                if {c1.value, c2.value} <= {0, 1}:
                     return True
         if cname == "cut":
             for kw in node.keywords:
@@ -252,7 +255,7 @@ def _is_binarizing_expr(node: ast.AST) -> bool:
         return True
     if isinstance(node, ast.IfExp) and isinstance(node.test, ast.Compare):
         if isinstance(node.body, ast.Constant) and isinstance(node.orelse, ast.Constant):
-            if {node.body.value, node.orelse.value} <= {0, 1, 0.0, 1.0, True, False}:
+            if {node.body.value, node.orelse.value} <= {0, 1}:
                 return True
     return False
 
@@ -645,7 +648,7 @@ def scan_clinical_python_code(doc: CodeDocument) -> list[Alert]:
             iter_node = gen.iter
             if isinstance(iter_node, ast.Call) and isinstance(iter_node.func, ast.Name) and iter_node.func.id == "zip":
                 if isinstance(gen.target, (ast.Tuple, ast.List)):
-                    for tgt_elt, arg_elt in zip(gen.target.elts, iter_node.args):
+                    for tgt_elt, arg_elt in zip(gen.target.elts, iter_node.args, strict=False):
                         if isinstance(tgt_elt, ast.Name) and _COEF_IDENT_RE.search(ast.unparse(arg_elt)):
                             coef_iter_vars.add(tgt_elt.id)
             elif isinstance(gen.target, ast.Name) and _COEF_IDENT_RE.search(ast.unparse(iter_node)):

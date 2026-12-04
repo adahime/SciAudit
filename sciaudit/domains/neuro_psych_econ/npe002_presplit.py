@@ -1,43 +1,13 @@
 """Modular domain submodule `neuro_psych_econ.npe002_presplit` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    raw_cell as _ast_raw_cell,
-    split_r_comment as _split_r_comment,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     _build_parent_map,
     _collect_names,
     _collect_names_and_attrs,
@@ -59,7 +29,6 @@ from .npe001_splits import (
     _PY_UNGROUPED_SPLITTERS,
     _R_SUPERVISED_HINT_RE,
 )
-
 
 # =============================================================================
 # 5. NPE-002: Pre-Split Global Preprocessing / Filtering / PCA·ICA·CSP /
@@ -291,9 +260,9 @@ def _analyze_dataset_init_scalers(
                         elif isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self":
                             self_trs[f"self.{t.attr}"] = cn
 
-        def _is_init_train_guarded(target_n: ast.AST) -> bool:
+        def _is_init_train_guarded(target_n: ast.AST, _init_fn: ast.AST = init_fn) -> bool:
             cur = parent_map.get(target_n)
-            while cur is not None and cur is not init_fn:
+            while cur is not None and cur is not _init_fn:
                 if isinstance(cur, ast.If):
                     test_toks = _collect_names_attrs_strings(cur.test)
                     if any(_PY_INIT_TRAIN_GUARD_RE.search(t) for t in test_toks):
@@ -301,9 +270,9 @@ def _analyze_dataset_init_scalers(
                 cur = parent_map.get(cur)
             return False
 
-        def _in_init_loop(target_n: ast.AST) -> bool:
+        def _in_init_loop(target_n: ast.AST, _init_fn: ast.AST = init_fn) -> bool:
             cur = parent_map.get(target_n)
-            while cur is not None and cur is not init_fn:
+            while cur is not None and cur is not _init_fn:
                 if isinstance(cur, (ast.For, ast.AsyncFor, ast.While)):
                     return True
                 cur = parent_map.get(cur)
@@ -683,14 +652,14 @@ def check_npe002_python(doc: CodeDocument) -> list[Alert]:
             # Delegate class `__init__` scalers exclusively to the instantiation-aware Dataset analyzer above!
             if _enclosing_class_init(parent_map, n) is not None:
                 continue
-            recv = n.func.value
+            recv_node = n.func.value
             tr_cls: str | None = None
             recv_name = ""
-            if isinstance(recv, ast.Name) and recv.id in transformer_vars:
-                tr_cls = transformer_vars[recv.id]
-                recv_name = recv.id
-            elif isinstance(recv, ast.Call) and _get_call_name(recv) in _NPE_GLOBAL_PREPROCESSORS:
-                tr_cls = _get_call_name(recv)
+            if isinstance(recv_node, ast.Name) and recv_node.id in transformer_vars:
+                tr_cls = transformer_vars[recv_node.id]
+                recv_name = recv_node.id
+            elif isinstance(recv_node, ast.Call) and _get_call_name(recv_node) in _NPE_GLOBAL_PREPROCESSORS:
+                tr_cls = _get_call_name(recv_node)
 
             if tr_cls is not None and n.args:
                 arg0 = n.args[0]

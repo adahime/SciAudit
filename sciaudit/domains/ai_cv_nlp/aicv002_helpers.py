@@ -1,74 +1,29 @@
 """Modular domain submodule `ai_cv_nlp.aicv002_eval` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import json
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_boolean_or_filter_expr as _is_boolean_or_filter_expr,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
-    CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Path,
-    Sequence,
     _CKPT_ARG_HINT_RE,
     _CKPT_SAVE_RECEIVERS,
-    _DICT_KEY_LOOP_VAR_RE,
-    _EVAL_ALIAS_TARGET_RE,
     _NON_CKPT_SAVE_RECEIVERS,
     _NON_METRIC_COND_VAR_RE,
-    _PURE_TEST_FN_NAME_RE,
-    _SPLIT_FUNCS,
-    _TEST_ALIAS_SOURCE_RE,
-    _TEST_COUNT_OR_INDEX_RE,
-    _TEST_END_HOOK_RE,
-    _TEST_LOADER_RE,
-    _TEST_VAR_RE,
     _TRAIN_VAR_RE,
-    _VAL_ALIAS_TARGET_RE,
     _VAL_VAR_RE,
-    _collect_names,
+    Any,
+    CodeDocument,
+    Path,
+    Sequence,
     _collect_names_and_attrs,
-    _collect_names_outside_slices,
     _direct_calls_in_stmt,
-    _expr_has_split_subscript,
     _expr_references_test,
-    _expr_references_train,
-    _expr_references_val,
     _extract_assign_targets,
     _get_call_name,
     _get_full_attr_name,
     _is_constant_false,
     _is_constant_true,
-    _walk_live_nodes,
     ast,
     re,
 )
-
 
 # =============================================================================
 # 3. AICV-002: Test-Set Checkpoint/Model Selection, val=test, Dataset Mixing &

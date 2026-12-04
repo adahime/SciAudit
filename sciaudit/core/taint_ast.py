@@ -17,87 +17,61 @@ transformers:
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..types import Alert, CodeDocument
 from .ast_utils import is_boolean_or_filter_expr
-
-from .taint_helpers import (
-    _STATEFUL_PREPROCESSORS,
-    _SPLIT_FUNCS,
-    _GROUP_OR_SCAFFOLD_SPLITTERS,
-    _TEMPORAL_SPLITTERS,
-    _ACTUAL_SPLIT_EXEC_FUNCS,
-    _PIPELINE_CONTAINERS,
-    _TEST_VAR_RE,
-    _VAL_ALIAS_TARGET_RE,
-    _TEST_ALIAS_SOURCE_RE,
-    _VAL_VAR_RE,
-    _SCALAR_SIZE_TEST_RE,
-    _SPLIT_FACTORY_FN_RE,
-    _POST_TRAIN_EVAL_FUNCS,
-    _TRAIN_VAR_RE,
-    _CALL_TRAIN_ARG_RE,
-    _FIT_GUARD_VAR_RE,
-    _SCALER_PARAM_RE,
-    _SPLIT_GUARD_LITERALS,
-    _EVAL_HELPER_TOKENS,
-    _NON_EVAL_PREFIXES,
-    _SPLIT_KW_NAMES,
-    _TEST_SPLIT_LITERAL_RE,
-    _VAL_SPLIT_LITERAL_RE,
-    _TRAIN_SPLIT_LITERAL_RE,
-    _BEST_VAR_RE,
-    _CHECKPOINT_SINK_FUNCS,
-    _SAVE_FUNCS,
-    _BEST_FLAG_KW_NAMES,
-    _SEED_CALLS,
-    _RESAMPLE_OR_RAND_CALLS,
-    _LOOP_MODEL_ITER_RE,
-    _LOOP_BOOT_RE,
-    _PERMUTED_IDX_VAR_RE,
-    _SPLITTER_OBJ_RE,
-    TaintAnalysisFacts,
-    _get_call_name,
-    _get_full_attr_name,
-    _collect_names,
-    _collect_names_and_attrs,
-    _extract_assign_targets,
-    _is_constant_false,
-    _is_constant_true,
-    _is_constant_expr,
-    _is_inside_pipeline,
-    _is_positional_index_expr,
-    _is_permutation_call,
-    _get_self_attr_key,
-    _extract_assign_target_keys,
-    _collect_names_and_self_attrs,
-    _split_ident_tokens,
-    _classify_split_literal,
-    _get_eval_split_kind,
-    _eval_split_in_assign_rhs,
-    _is_checkpoint_sink_call,
-    _collect_non_negated_flag_refs,
-    _block_checkpoint_sink_status,
-    _is_size_or_shape_context,
-    _FittingCallableInfo,
-    _branch_fit_vs_transform,
-    _is_fit_guard_if,
-    _is_actual_split_call,
-    _scan_callable_for_presplit_fit,
-    _collect_fitting_callables,
-    _call_site_is_train_or_disabled,
-    _is_camel_class_name,
-    _direct_calls_in_stmt,
-    _check_fixed_seed_loop,
-)
 from .taint_column_flow import (
     _collect_splitting_callables,
     _expr_reduction_sources,
     _extract_container_target_keys,
     apply_column_and_concat_assignment_rules,
+)
+from .taint_helpers import (
+    _BEST_FLAG_KW_NAMES,
+    _BEST_VAR_RE,
+    _GROUP_OR_SCAFFOLD_SPLITTERS,
+    _PERMUTED_IDX_VAR_RE,
+    _PIPELINE_CONTAINERS,
+    _POST_TRAIN_EVAL_FUNCS,
+    _SAVE_FUNCS,
+    _SCALAR_SIZE_TEST_RE,
+    _SPLIT_FACTORY_FN_RE,
+    _SPLIT_FUNCS,
+    _STATEFUL_PREPROCESSORS,
+    _TEMPORAL_SPLITTERS,
+    _TEST_ALIAS_SOURCE_RE,
+    _TEST_VAR_RE,
+    _TRAIN_VAR_RE,
+    _VAL_ALIAS_TARGET_RE,
+    _VAL_VAR_RE,
+    TaintAnalysisFacts,
+    _block_checkpoint_sink_status,
+    _call_site_is_train_or_disabled,
+    _check_fixed_seed_loop,
+    _collect_fitting_callables,
+    _collect_names,
+    _collect_names_and_attrs,
+    _collect_names_and_self_attrs,
+    _collect_non_negated_flag_refs,
+    _direct_calls_in_stmt,
+    _eval_split_in_assign_rhs,
+    _extract_assign_target_keys,
+    _extract_assign_targets,
+    _get_call_name,
+    _get_full_attr_name,
+    _get_self_attr_key,
+    _is_actual_split_call,
+    _is_camel_class_name,
+    _is_checkpoint_sink_call,
+    _is_constant_false,
+    _is_constant_true,
+    _is_inside_pipeline,
+    _is_permutation_call,
+    _is_positional_index_expr,
+    _is_size_or_shape_context,
 )
 
 
@@ -233,8 +207,12 @@ class _TaintScanner:
             set(symbol_table.yaml_disabled_flags) if symbol_table is not None else set()
         )
         self.splitter_vars = self._collect_module_facts()
-        self.fitting_callables = _collect_fitting_callables(tree, parent_map, self.splitter_vars)
-        self.splitting_funcs, self.splitting_methods = _collect_splitting_callables(tree, self.splitter_vars)
+        if isinstance(tree, ast.Module):
+            self.fitting_callables = _collect_fitting_callables(tree, parent_map, self.splitter_vars)
+            self.splitting_funcs, self.splitting_methods = _collect_splitting_callables(tree, self.splitter_vars)
+        else:
+            self.fitting_callables = {}
+            self.splitting_funcs, self.splitting_methods = {}, {}
         self.splitting_classes = {cls_name for (cls_name, _) in self.splitting_methods}
 
     def _emit(
@@ -579,7 +557,7 @@ class _TaintScanner:
             and isinstance(raw_targets[0], (ast.Tuple, ast.List))
             and isinstance(assign_value, (ast.Tuple, ast.List))
         ):
-            for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts):
+            for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts, strict=False):
                 if isinstance(t_elt, ast.Name) and _VAL_ALIAS_TARGET_RE.match(t_elt.id):
                     v_names = _collect_names(v_elt)
                     direct_test_src = [
@@ -1490,3 +1468,8 @@ def scan_python_taint(
     scanner = _TaintScanner(doc, tree, doc.parent_map(), symbol_table=symbol_table)
     scanner._analyze_block(tree.body, _TaintState())
     return scanner.alerts, scanner.facts
+
+__all__ = [
+    "TaintAnalysisFacts",
+    "scan_python_taint",
+]

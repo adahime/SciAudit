@@ -1,48 +1,15 @@
 """Modular domain submodule `geo_env_ts.geo003_eval` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_r_delims,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
+
+from collections.abc import Sequence
 
 from .common import (
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    ScriptStatement,
     _collect_names,
     _collect_names_and_attrs,
     _direct_calls_in_stmt,
@@ -64,7 +31,6 @@ from .geo002_temporal import (
     _TRAIN_VAR_RE,
     _VAL_VAR_RE,
 )
-
 
 # =============================================================================
 # 5. GEO-003 (P0 CRITICAL): Test-Set Early Stopping, Checkpointing & HPO Leakage
@@ -311,16 +277,16 @@ def check_geo003_python(doc: CodeDocument) -> list[Alert]:
                     rhs_names = _collect_names(assign_value)
                     rhs_te = _expr_test_hits(assign_value)
                     rhs_tr = any(n in train_tainted or _TRAIN_VAR_RE.search(n) for n in rhs_names)
-                    rhs_va = any(n in val_tainted or _VAL_VAR_RE.search(n) for n in rhs_names)
+                    has_rhs_va = any(n in val_tainted or _VAL_VAR_RE.search(n) for n in rhs_names)
                     is_model_fit = isinstance(assign_value, ast.Call) and (
                         _get_call_name(assign_value) == "fit"
                         or any(k in _get_call_name(assign_value).lower() for k in ("train_", "fit_", "build_model"))
                     )
-                    if rhs_te and not rhs_va:
+                    if rhs_te and not has_rhs_va:
                         for tname in assign_targets:
                             if not _VAL_VAR_RE.search(tname) and not _TRAIN_VAR_RE.search(tname):
                                 test_tainted[tname] = f"derived:{rhs_te[0]}"
-                    elif rhs_va and not rhs_te:
+                    elif has_rhs_va and not rhs_te:
                         for tname in assign_targets:
                             test_tainted.pop(tname, None)
                             val_tainted.add(tname)
@@ -383,8 +349,8 @@ def check_geo003_python(doc: CodeDocument) -> list[Alert]:
                 # (c) EarlyStopping / early_stopping(test_rmse, model)
                 if "early_stop" in cname.lower() or "earlystop" in cname.lower():
                     es_hits: list[str] = []
-                    for a in call.args:
-                        es_hits.extend(_expr_test_hits(a))
+                    for call_arg in call.args:
+                        es_hits.extend(_expr_test_hits(call_arg))
                     for kw in call.keywords:
                         es_hits.extend(_expr_test_hits(kw.value))
                     es_hits = sorted(set(es_hits))
@@ -596,7 +562,7 @@ def _r_predict_target_kind(rhs: str) -> str | None:
     return None
 
 
-def _check_geo003_r_hpo_loops(doc: CodeDocument, stmts: list[ScriptStatement]) -> list[Alert]:
+def _check_geo003_r_hpo_loops(doc: CodeDocument, stmts: Sequence[Any]) -> list[Alert]:
     """Detect bare R `for (...)` HPO loops fitting models, predicting on held-out test data,
     storing test scores, and selecting hyperparameters via `which.max`/`which.min` (or test-gated `if`)."""
     alerts: list[Alert] = []

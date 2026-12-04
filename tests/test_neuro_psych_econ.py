@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import ast
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -34,11 +34,9 @@ from sciaudit import (
     discover_builtin_profiles,
     list_registered_domains,
     profile_directory,
-    read_code_file,
 )
 from sciaudit.domains.neuro_psych_econ import (
     audit_npe_split_tables,
-    audit_npe_table_arithmetic,
     betainc_reg,
     canonicalize_subject_id,
     check_npe001_code,

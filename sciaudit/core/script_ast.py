@@ -17,9 +17,8 @@ Elevates non-Python scientific scripts beyond naive line-by-line regex matching:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import re
-from typing import Sequence
+from dataclasses import dataclass, field
 
 _IDENT_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.")
 _MATLAB_TRANSPOSE_PREV = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.)]}")
@@ -363,7 +362,7 @@ def parse_script_program(source: str, language: str) -> ScriptProgram:
             )
         )
 
-    for idx, (cl, ml) in enumerate(zip(clean_lines, masked_lines)):
+    for idx, (cl, ml) in enumerate(zip(clean_lines, masked_lines, strict=False)):
         lineno = idx + 1
         ml_strip = ml.strip()
         if not ml_strip and not buf_clean:

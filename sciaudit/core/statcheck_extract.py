@@ -6,12 +6,11 @@ to keep extraction, mathematical bounds, and rule auditing modular and maintaina
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
-from typing import Any, Sequence
-
-import numpy as np
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 from ..types import TableData
 

@@ -25,11 +25,11 @@ Covers:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -46,11 +46,9 @@ from sciaudit import (
 from sciaudit.domains.geo_env_ts import (
     audit_geo_split_tables,
     check_geo001_code,
-    check_geo001_tabular,
     check_geo002_code,
     check_geo002_tabular,
     check_geo003_code,
-    check_geo004_code,
     check_geo004_tabular,
 )
 from sciaudit.io_utils import write_xlsx

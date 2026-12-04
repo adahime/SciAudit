@@ -28,14 +28,16 @@ Therefore, SciAudit's reachability pruner is strictly *conservative*:
 from __future__ import annotations
 
 import ast
+import re
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
 from ..types import Alert, CodeDocument
-from .symbol_table import RepoSymbolTable, norm_path as _sym_norm_path
+from .symbol_table import RepoSymbolTable
+from .symbol_table import norm_path as _sym_norm_path
 
 _ENTRY_FUNC_NAMES: frozenset[str] = frozenset(
     {

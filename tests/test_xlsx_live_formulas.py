@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import unittest
-from xml.sax.saxutils import escape as xml_escape
 import zipfile
+from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 from sciaudit.engine import audit_directory
 from sciaudit.io_utils import index_to_col_letters, read_tables

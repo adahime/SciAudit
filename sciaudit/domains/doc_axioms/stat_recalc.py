@@ -25,7 +25,8 @@ using pure-stdlib exact distributions (`sciaudit.core.stat_distributions`):
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from ...core.stat_distributions import (
     chi2_upper_p,
@@ -35,6 +36,14 @@ from ...core.stat_distributions import (
     z_two_sided_p,
 )
 from .extractors import TextSegment, normalize_medical_typography
+
+
+def _bind_1(fn: Callable[[float, float], float], d: float) -> Callable[[float], float]:
+    return lambda s: fn(s, d)
+
+def _bind_2(fn: Callable[[float, float, float], float], d1: float, d2: float) -> Callable[[float], float]:
+    return lambda s: fn(s, d1, d2)
+
 
 _P_TAIL = r"[,;\s]+\b(?P<p_lbl>p|p[- ]value)\s*(?P<p_op>[=<>≤≥])\s*(?P<p_val>-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?)"
 
@@ -278,7 +287,7 @@ def audit_inline_test_statistics(
                 stat_str=m.group("stat"),
                 p_op=m.group("p_op"),
                 p_str=m.group("p_val"),
-                p_fn_from_abs=(lambda s, d=df_v: student_t_two_sided_p(s, d)) if dom_err is None else None,
+                p_fn_from_abs=_bind_1(student_t_two_sided_p, df_v) if dom_err is None else None,
                 domain_err=dom_err,
                 one_sided_allowed=seg_one_sided,
                 is_adjusted_ctx=bool(_ADJUSTED_P_RE.search(ctx_win)),
@@ -302,7 +311,7 @@ def audit_inline_test_statistics(
                 stat_str=m.group("stat"),
                 p_op=m.group("p_op"),
                 p_str=m.group("p_val"),
-                p_fn_from_abs=(lambda s, d1=df1_v, d2=df2_v: f_upper_p(s, d1, d2)) if dom_err is None else None,
+                p_fn_from_abs=_bind_2(f_upper_p, df1_v, df2_v) if dom_err is None else None,
                 domain_err=dom_err,
                 one_sided_allowed=False,
                 is_adjusted_ctx=bool(_ADJUSTED_P_RE.search(ctx_win)),
@@ -327,7 +336,7 @@ def audit_inline_test_statistics(
                     stat_str=m.group("stat"),
                     p_op=m.group("p_op"),
                     p_str=m.group("p_val"),
-                    p_fn_from_abs=(lambda s, d=df_v: chi2_upper_p(s, d)) if dom_err is None else None,
+                    p_fn_from_abs=_bind_1(chi2_upper_p, df_v) if dom_err is None else None,
                     domain_err=dom_err,
                     one_sided_allowed=False,
                     is_adjusted_ctx=bool(_ADJUSTED_P_RE.search(ctx_win)),
@@ -368,7 +377,7 @@ def audit_inline_test_statistics(
                 stat_str=m.group("stat"),
                 p_op=m.group("p_op"),
                 p_str=m.group("p_val"),
-                p_fn_from_abs=(lambda s, d=df_v: pearson_r_two_sided_p(s, d)) if dom_err is None else None,
+                p_fn_from_abs=_bind_1(pearson_r_two_sided_p, df_v) if dom_err is None else None,
                 domain_err=dom_err,
                 one_sided_allowed=seg_one_sided,
                 is_adjusted_ctx=bool(_ADJUSTED_P_RE.search(ctx_win)),

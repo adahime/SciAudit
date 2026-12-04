@@ -22,12 +22,12 @@ whose cells contain live `<f>` formulas:
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP, ROUND_UP
 import math
 import re
 import statistics
+from collections import Counter
+from dataclasses import dataclass
+from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal, InvalidOperation
 from typing import Any
 
 from ..io_utils import col_letters_to_index, index_to_col_letters
@@ -587,7 +587,7 @@ def audit_xlsx_live_formulas(table: TableData) -> tuple[list[Alert], dict[str, i
     uncached_coords = {rc for rc in formulas if sheet_values.get(rc) is None}
     raw_by_coord: dict[tuple[int, int], str] = {}
     if table.row_nums and table.raw_rows and len(table.row_nums) == len(table.raw_rows):
-        for r_num, r_raw in zip(table.row_nums, table.raw_rows):
+        for r_num, r_raw in zip(table.row_nums, table.raw_rows, strict=False):
             for c_i, txt in enumerate(r_raw):
                 if txt:
                     raw_by_coord[(r_num, c_i)] = txt
@@ -607,7 +607,7 @@ def audit_xlsx_live_formulas(table: TableData) -> tuple[list[Alert], dict[str, i
             parsed_aggs.append(agg)
 
         cached = sheet_values.get((r_num, c_idx))
-        if not _is_finite_num(cached):
+        if cached is None or not _is_finite_num(cached):
             continue
         cached_f = float(cached)
         expected = eval_local_excel_formula(f_str, sheet_values, uncached_coords, (r_num, c_idx))
@@ -776,7 +776,7 @@ def audit_xlsx_live_formulas(table: TableData) -> tuple[list[Alert], dict[str, i
                 continue
             by_col_func.setdefault((agg.col, agg.func), []).append(agg)
 
-    for (c_idx, fn_name), group in sorted(by_col_func.items()):
+    for (c_idx, _fn_name), group in sorted(by_col_func.items()):
         if len(group) < 3:
             continue
         templates = Counter((g.r1 - g.row, g.c1, g.c2) for g in group)

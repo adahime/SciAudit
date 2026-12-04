@@ -13,15 +13,20 @@ from __future__ import annotations
 
 import importlib.util
 import os
-from pathlib import Path
 import shutil
 import time
+from pathlib import Path
 from typing import Any
 
 from ...engine import register_domain_checker
 from ...types import Alert, DomainCheckContext
 from .axioms import DocFinding, audit_segments
-from .extractors import SUPPORTED_DOC_EXTS, TextSegment, extract_document_segments, normalize_medical_typography
+from .extractors import (
+    SUPPORTED_DOC_EXTS,
+    TextSegment,
+    extract_document_segments,
+    normalize_medical_typography,
+)
 
 DOC_AXIOMS_VERSION = "1.0.0"
 _MAX_DOC_BYTES = 45 * 1024 * 1024
@@ -217,7 +222,7 @@ def enrich_report_with_doc_axioms(
     norm_mode = mode.strip().lower()
     new_alerts: list[Alert] = []
     doc_segments_list: list[tuple[Path, list[TextSegment]]] = []
-    agg_stats = {
+    agg_stats: dict[str, Any] = {
         "plugin_version": DOC_AXIOMS_VERSION,
         "documents_scanned": 0,
         "segments_inspected": 0,
@@ -306,4 +311,5 @@ __all__ = [
     "extract_document_segments",
     "is_auditable_manuscript_file",
     "normalize_medical_typography",
+    "register_domain_checker",
 ]

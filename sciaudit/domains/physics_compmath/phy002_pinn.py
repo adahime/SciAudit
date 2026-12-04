@@ -1,51 +1,17 @@
 """Modular domain submodule `physics_compmath.phy002_pinn` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    _ALL_SPLIT_FUNCS,
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Path,
-    Sequence,
-    _ALL_SPLIT_FUNCS,
-    _collect_attrs,
     _collect_names,
-    _collect_names_and_attrs,
     _collect_names_outside_slices,
     _direct_calls_in_stmt,
-    _eval_real_literal,
     _extract_assign_target_labels,
     _extract_assign_targets,
     _get_call_name,
@@ -56,71 +22,41 @@ from .common import (
     _is_inside_pipeline,
     _walk_live_nodes,
     ast,
-    dataclass,
     re,
 )
-
 from .phy002_helpers import (
-    _PHYS_TEST_VAR_RE,
-    _PHYS_TEST_EXCLUDE_RE,
-    _PHYS_VAL_VAR_RE,
-    _PHYS_TRAIN_VAR_RE,
-    _VAL_ALIAS_TARGET_RE,
-    _TEST_ALIAS_SOURCE_RE,
-    _EVAL_SPLIT_CALL_NAME_RE,
-    _SPLIT_KW_NAMES,
-    _TEST_SPLIT_LITERALS,
-    _VAL_SPLIT_LITERALS,
-    _TRAIN_SPLIT_LITERALS,
-    _EXPLICIT_CKPT_SAVE_CALLS,
-    _SAVE_CALLS,
-    _NON_CKPT_SAVE_RECEIVERS,
-    _CKPT_SAVE_RECEIVERS,
-    _CKPT_ARG_HINT_RE,
-    _IS_BEST_VAR_RE,
-    _IS_BEST_KW_RE,
-    _BEST_MODEL_TARGET_RE,
-    _PINN_LOSS_WEIGHT_RE,
-    _BEST_SCALAR_TARGET_RE,
-    _BEST_SCALAR_DISQUALIFY_RE,
-    _MAX_MIN_FUNCS,
-    _SCHEDULER_OBJ_RE,
-    _EARLY_STOP_CALL_RE,
-    _TRAIN_CALL_RE,
-    _NON_METRIC_COND_VAR_RE,
+    _BG_SUB_FUNCS,
     _DICT_KEY_LOOP_VAR_RE,
-    _call_eval_split,
-    _NON_DATA_SUBSCRIPT_BASE_RE,
+    _EARLY_STOP_CALL_RE,
+    _IS_BEST_KW_RE,
+    _IS_BEST_VAR_RE,
+    _MAX_MIN_FUNCS,
+    _NON_METRIC_COND_VAR_RE,
+    _PHYS_STATEFUL_PREPROCS,
+    _PHYS_TEST_EXCLUDE_RE,
+    _PHYS_TEST_VAR_RE,
+    _PHYS_TRAIN_VAR_RE,
+    _PHYS_VAL_VAR_RE,
+    _SCHEDULER_OBJ_RE,
+    _SVD_FUNCS,
+    _TEST_ALIAS_SOURCE_RE,
+    _VAL_ALIAS_TARGET_RE,
+    _body_does_model_or_weight_selection,
+    _call_site_is_train_scoped,
+    _check_narrow_inverse_crime,
+    _collect_presplit_callables,
+    _cond_is_numeric_metric_cmp,
+    _detect_manual_global_physics_norm,
     _expr_has_split_subscript,
-    _is_string_format_expr,
+    _expr_refs_test,
     _expr_refs_train,
     _expr_refs_val,
-    _expr_refs_test,
-    _is_ckpt_save_call,
     _is_best_scalar_target,
-    _non_best_test_refs,
-    _cond_is_numeric_metric_cmp,
-    _stmts_have_training_activity,
-    _body_does_model_or_weight_selection,
-    _PHYS_STATEFUL_PREPROCS,
-    _SVD_FUNCS,
-    _BG_SUB_FUNCS,
-    _FIT_GUARD_VAR_RE,
-    _call_is_per_sample_axis,
+    _is_ckpt_save_call,
     _is_global_stat_call,
-    _detect_manual_global_physics_norm,
-    _PresplitCallableLeak,
-    _scan_callable_for_presplit_phys_leak,
-    _collect_presplit_callables,
-    _call_site_is_train_scoped,
-    _INVERSE_SCRIPT_CTX_RE,
-    _INVERSE_EXEMPT_RE,
-    _NOISE_PRESENT_RE,
-    _DIFF_GRID_OR_OP_RE,
-    _FORWARD_OP_NAME_RE,
-    _TRUE_STATE_VAR_RE,
-    _INVERSE_SOLVER_NAME_RE,
-    _check_narrow_inverse_crime,
+    _is_string_format_expr,
+    _non_best_test_refs,
+    _stmts_have_training_activity,
 )
 
 
@@ -208,7 +144,7 @@ def _phy002_handle_assign(
             and isinstance(raw_targets[0], (ast.Tuple, ast.List))
             and isinstance(assign_value, (ast.Tuple, ast.List))
         ):
-            for te_n, ve_n in zip(raw_targets[0].elts, assign_value.elts):
+            for te_n, ve_n in zip(raw_targets[0].elts, assign_value.elts, strict=False):
                 if isinstance(te_n, ast.Name) and _VAL_ALIAS_TARGET_RE.match(te_n.id):
                     _check_val_alias(te_n.id, ve_n)
 
@@ -1187,3 +1123,9 @@ def check_phy002_code(doc: CodeDocument) -> list[Alert]:
     _check_narrow_inverse_crime(tree, doc, _emit)
 
     return alerts
+
+__all__ = [
+    "_expr_refs_test",
+    "_expr_refs_train",
+    "check_phy002_code",
+]

@@ -47,6 +47,13 @@ jobs:
       - name: Run unit and architecture test suite
         run: python -m unittest discover -s tests -p "test_*.py"
 
+      - name: Run Ruff linter and Mypy static type check
+        if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
+        run: |
+          python -m pip install ruff mypy
+          python -m ruff check sciaudit tests
+          python -m mypy sciaudit
+
       - name: Verify wheel build and SARIF 2.1.0 CLI output
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |

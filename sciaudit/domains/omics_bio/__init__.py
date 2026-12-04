@@ -1,41 +1,14 @@
 """Modular domain submodule `omics_bio.__init__` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
-    walk_live_nodes as _walk_live_nodes,
-)
 
+from ...types import (
+    Alert,
+    CodeDocument,
+    DomainCheckContext,
+)
 from .common import (
     DOMAIN_NAME,
-    MODULE_NAME,
-    RStatement,
     canonicalize_bio_sequence,
     canonicalize_donor_id,
 )
@@ -59,7 +32,6 @@ from .omics004_seq import (
     check_omics004_r,
     check_omics004_tabular,
 )
-
 
 # =============================================================================
 # 8. Unified Code Wrappers & Domain Plugin Entry Point
@@ -137,3 +109,24 @@ try:
     register_domain_checker(DOMAIN_NAME, check_omics_bio)
 except ImportError:
     pass
+
+__all__ = [
+    "audit_omics_split_tables",
+    "audit_sequence_split_tables",
+    "canonicalize_bio_sequence",
+    "canonicalize_donor_id",
+    "check_omics001_code",
+    "check_omics001_python",
+    "check_omics001_r",
+    "check_omics001_tabular",
+    "check_omics002_code",
+    "check_omics002_python",
+    "check_omics002_r",
+    "check_omics003_code",
+    "check_omics003_python",
+    "check_omics003_r",
+    "check_omics004_code",
+    "check_omics004_python",
+    "check_omics004_r",
+    "check_omics004_tabular",
+]

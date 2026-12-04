@@ -13,11 +13,11 @@
 from __future__ import annotations
 
 import io
-from contextlib import redirect_stdout
-from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
+from pathlib import Path
 
 from sciaudit import audit_directory
 from sciaudit.cli import main as cli_main

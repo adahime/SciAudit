@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import ast
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
@@ -25,7 +25,6 @@ from sciaudit import (
     parse_yaml_subset,
     profile_directory,
     scan_python_taint,
-    verify_contract,
 )
 from sciaudit.domains.clinical import (
     audit_linear_coefficients,

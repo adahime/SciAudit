@@ -26,102 +26,75 @@ cross-discipline profile suppressions and machine-epsilon SD forensics:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
 from ..io_utils import read_tables
 from ..types import Alert, Priority, TableData
-from .xlsx_formulas import audit_xlsx_live_formulas
-
 from .statcheck_extract import (
-    _INLINE_CI_RE,
-    _EURO_PCT_COUNT_RE,
-    _THOUSANDS_COUNT_PAREN_RE,
-    _INLINE_PM_RE,
-    _INTERVAL_ONLY_RE,
-    _PVAL_SCI_RE,
-    _EXCEL_FORMULA_ERRORS,
-    _ERR_OFFSET_COL_RE,
+    _ASSAY_TOKENS,
     _ASSOC_REG_COL_RE,
-    _LO_COL_RE,
-    _HI_COL_RE,
-    _EXPLICIT_LO_SUFFIX_RE,
-    _EXPLICIT_HI_SUFFIX_RE,
-    _NON_CI_BOUND_COL_RE,
-    _EXPLICIT_CI_COL_TOKEN_RE,
-    _PM_COL_RE,
-    _SD_COL_RE,
-    _CI_STR_COL_RE,
-    _NON_CI_INLINE_COL_RE,
-    _DESCRIPTIVE_RANGE_CAPTION_RE,
-    _EXPLICIT_CI_CAPTION_RE,
-    _PVAL_COL_RE,
-    _PDIFF_COL_RE,
-    _PVAL_EXCLUDE_DOMAIN_RE,
-    _RAW_INTENSITY_COL_RE,
-    _N_COL_RE,
-    _DELTA_COL_RE,
-    _UNIT_BOUNDED_METRIC_RE,
-    _STRICT_ML_ROW_LABEL_RE,
-    _NON_NEGATIVE_UNIT_METRIC_RE,
-    _DIFF_OR_SHIFT_NAME_RE,
-    _NOT_ESTIMATE_COL_RE,
-    _NOT_ESTIMATE_TOKEN_RE,
-    _GSEA_PATHWAY_HDR_RE,
-    _REF_ROW_LABEL_RE,
-    _RATIO_METRIC_RE,
+    _BETA_COL_RE,
+    _BOOTSTRAP_CANDIDATES,
+    _CHI2_COL_RE,
+    _COHORT_SPLIT_TOKENS,
+    _CORR_COL_RE,
     _CURVE_HEADER_RE,
     _CURVE_SHEET_RE,
-    _SE_COL_RE,
-    _BETA_COL_RE,
-    _RATIO_EST_COL_RE,
-    _Z_COL_RE,
-    _T_COL_RE,
+    _DELTA_COL_RE,
     _DF_COL_RE,
-    _CHI2_COL_RE,
-    _CORR_COL_RE,
-    _OMICS_HEADER_RE,
-    _OMICS_SHEET_RE,
-    _ML_PERF_HEADER_RE,
-    _STAT_METRIC_ERR_COL_RE,
-    _HORIZON_RE,
-    _COHORT_SPLIT_TOKENS,
-    _SEX_TOKENS,
+    _DIFF_OR_SHIFT_NAME_RE,
     _ENDPOINT_TOKENS,
-    _ASSAY_TOKENS,
-    _BOOTSTRAP_CANDIDATES,
+    _EXCEL_FORMULA_ERRORS,
+    _EXPLICIT_CI_COL_TOKEN_RE,
+    _GSEA_PATHWAY_HDR_RE,
+    _HI_COL_RE,
+    _HORIZON_RE,
+    _LO_COL_RE,
+    _ML_PERF_HEADER_RE,
+    _N_COL_RE,
+    _NON_NEGATIVE_UNIT_METRIC_RE,
+    _PDIFF_COL_RE,
+    _PVAL_COL_RE,
+    _PVAL_EXCLUDE_DOMAIN_RE,
+    _RATIO_EST_COL_RE,
+    _RATIO_METRIC_RE,
+    _RAW_INTENSITY_COL_RE,
+    _SD_COL_RE,
+    _SE_COL_RE,
+    _SEX_TOKENS,
+    _STAT_METRIC_ERR_COL_RE,
+    _STRICT_ML_ROW_LABEL_RE,
+    _T_COL_RE,
+    _UNIT_BOUNDED_METRIC_RE,
     _Z_95,
+    _Z_COL_RE,
     CIRecord,
+    _algebraic_p_consistent,
     _clean_ws,
-    _count_decimals,
-    _normal_two_sided_p_log10,
-    _student_t_two_sided_log10_p,
-    _log_comb,
-    exact_binomial_test,
-    exact_mcnemar_test,
-    min_mcnemar_p_for_net_diff,
-    paired_z_sensitivity_check,
-    _parse_p_value_cell_unbounded,
+    _column_is_fixed_decimal_rounded_p,
+    _is_legitimate_zero_width,
+    _is_omics_exploratory_table,
+    _normalize_key,
+    _parse_n_cell,
     _parse_p_value_cell,
+    _parse_p_value_cell_unbounded,
+    _profile_requests_gwas_suppression,
     _raw_cell,
     _to_float_or_none,
-    _parse_n_cell,
-    _normalize_key,
-    _detect_unaligned_roc_columns,
-    _is_descriptive_non_ci_table,
-    _is_omics_exploratory_table,
-    is_gwas_or_high_dim_table,
-    _profile_requests_gwas_suppression,
+    exact_binomial_test,
+    exact_mcnemar_test,
     extract_ci_records,
-    _is_legitimate_zero_width,
-    _algebraic_p_consistent,
-    _column_is_fixed_decimal_rounded_p,
+    is_gwas_or_high_dim_table,
+    min_mcnemar_p_for_net_diff,
+    paired_z_sensitivity_check,
 )
+from .xlsx_formulas import audit_xlsx_live_formulas
 
 
 def _audit_stat006_and_formula_errors(
@@ -378,8 +351,11 @@ def _audit_ci_and_machine_eps_axioms(
                 n_out = sum(
                     1
                     for r in pos_w
-                    if r.estimate < r.lo - max(1e-4, 0.05 * r.width)
-                    or r.estimate > r.hi + max(1e-4, 0.05 * r.width)
+                    if r.estimate is not None
+                    and (
+                        r.estimate < r.lo - max(1e-4, 0.05 * r.width)
+                        or r.estimate > r.hi + max(1e-4, 0.05 * r.width)
+                    )
                 )
                 med_est = float(np.median([abs(r.estimate) for r in pos_w]))  # type: ignore[arg-type]
                 med_mid = float(np.median([abs(0.5 * (r.lo + r.hi)) for r in pos_w]))
@@ -1368,3 +1344,14 @@ def audit_stat_file(
         suppress_rules=suppress_rules,
         signed_unbounded_columns=signed_unbounded_columns,
     )
+
+__all__ = [
+    "_tables_semantically_mismatched",
+    "audit_cross_table_ci_consistency",
+    "audit_stat_file",
+    "audit_table_stats",
+    "audit_tables_suite",
+    "exact_binomial_test",
+    "exact_mcnemar_test",
+    "paired_z_sensitivity_check",
+]

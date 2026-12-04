@@ -1,43 +1,15 @@
 """Modular domain submodule `physics_compmath.__init__` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
-from .common import (
-    DOMAIN_NAME,
-    MODULE_NAME,
+from ...types import (
+    Alert,
+    DomainCheckContext,
 )
+from .common import DOMAIN_NAME
 from .phy001_splits import (
     DEFAULT_PHYS_GROUP_KEYS,
-    RepoPhysTablesContext,
+    _build_repo_phys_tables_ctx,
     audit_phys_split_tables,
     check_phy001_code,
     check_phy001_tabular,
@@ -53,9 +25,6 @@ from .phy004_axioms import (
     check_phy004_code,
     check_phy004_tabular,
 )
-
-
-from .phy001_splits import _build_repo_phys_tables_ctx
 
 # =============================================================================
 # 6. Unified Domain Plugin Entry Point & Auto-Registration
@@ -109,3 +78,15 @@ try:
     register_domain_checker(DOMAIN_NAME, check_physics_compmath)
 except ImportError:
     pass
+
+__all__ = [
+    "_build_repo_phys_tables_ctx",
+    "audit_phys_split_tables",
+    "check_phy001_code",
+    "check_phy001_tabular",
+    "check_phy002_code",
+    "check_phy003_code",
+    "check_phy003_tabular",
+    "check_phy004_code",
+    "check_phy004_tabular",
+]

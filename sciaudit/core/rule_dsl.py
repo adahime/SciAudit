@@ -28,15 +28,17 @@ via `audit_directory(..., custom_rules=[...])` or CLI `--rules my_rules.yaml`.
 from __future__ import annotations
 
 import ast
+import math
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
-import math
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
+from ..profiles.loader import parse_yaml_subset as parse_simple_yaml
+from ..types import Alert, CodeDocument, Priority, Severity, TableData
 from .ast_utils import (
-    build_parent_map,
     collect_names,
     extract_assign_targets,
     extract_primary_number,
@@ -44,11 +46,8 @@ from .ast_utils import (
     get_call_name,
     is_inside_pipeline,
     norm_header,
-    walk_live_nodes,
 )
 from .script_ast import parse_script_program, strip_script_comment_line
-from ..profiles.loader import parse_yaml_subset as parse_simple_yaml
-from ..types import Alert, CodeDocument, Priority, Severity, TableData
 
 _SCALED_TABLE_RE = re.compile(
     r"(?:^|[_\-\s])(?:scaled|zscore|z_scored|standardized|standardised|normalized|normalised)(?:$|[_\-\s.])",
@@ -366,7 +365,8 @@ def _eval_script_source_sink_rule(
         sid = stmt.scope_id
         if sid not in scope_envs:
             # Inherit top-level env minus shadowed function parameters
-            params = set(prog.scopes.get(sid).params) if sid in prog.scopes else set()
+            sc_obj = prog.scopes.get(sid)
+            params = set(sc_obj.params) if sc_obj is not None else set()
             scope_envs[sid] = {k: v for k, v in scope_envs[0].items() if k not in params}
         env = scope_envs[sid]
 
@@ -508,16 +508,23 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
         live_set = set(get_cached_live_nodes(doc))
         seen_sinks: set[tuple[int, str]] = set()
 
-        def _check_calls_in_expr(expr: ast.AST | None, tainted: dict[str, tuple[str, int]]) -> None:
+        def _check_calls_in_expr(
+            expr: ast.AST | None,
+            tainted: dict[str, tuple[str, int]],
+            _live_set: set[ast.AST] = live_set,
+            _pmap: dict[ast.AST, ast.AST] = pmap,
+            _seen_sinks: set[tuple[int, str]] = seen_sinks,
+            _doc: CodeDocument = doc,
+        ) -> None:
             if expr is None or not tainted:
                 return
             for call_node in _walk_expr_calls(expr):
-                if call_node not in live_set:
+                if call_node not in _live_set:
                     continue
                 cn = get_call_name(call_node)
                 if cn not in sinks:
                     continue
-                if _is_inside_any_call(pmap, call_node, sanitizers):
+                if _is_inside_any_call(_pmap, call_node, sanitizers):
                     continue
                 arg_names: set[str] = set()
                 for a in call_node.args:
@@ -527,8 +534,8 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
                     v = hits[0]
                     src_fn, src_ln = tainted[v]
                     ln = getattr(call_node, "lineno", 1)
-                    if ln > src_ln and (ln, v) not in seen_sinks:
-                        seen_sinks.add((ln, v))
+                    if ln > src_ln and (ln, v) not in _seen_sinks:
+                        _seen_sinks.add((ln, v))
                         alerts.append(
                             Alert(
                                 rule_id=rule.rule_id,
@@ -542,8 +549,8 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
                                     if rule.message
                                     else f"`{src_fn}()` taints `{v}` at line {src_ln} before split sink `{cn}()` at line {ln}."
                                 ),
-                                file=doc.path,
-                                location=doc.format_location(ln),
+                                file=_doc.path,
+                                location=_doc.format_location(ln),
                                 evidence={
                                     "dsl_rule": rule.rule_id,
                                     "certainty": rule.certainty,
@@ -556,9 +563,14 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
                             )
                         )
 
-        def _scan_stmts(stmts: Sequence[ast.stmt], tainted: dict[str, tuple[str, int]]) -> None:
+        def _scan_stmts(
+            stmts: Sequence[ast.stmt],
+            tainted: dict[str, tuple[str, int]],
+            _live_set: set[ast.AST] = live_set,
+            _pmap: dict[ast.AST, ast.AST] = pmap,
+        ) -> None:
             for stmt in stmts:
-                if stmt not in live_set:
+                if stmt not in _live_set:
                     continue
                 if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     param_names: set[str] = set()
@@ -614,8 +626,8 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
                         cn = get_call_name(stmt.value)
                         if cn in sources:
                             if not (
-                                is_inside_pipeline(pmap, stmt.value)
-                                or _is_inside_any_call(pmap, stmt.value, sanitizers)
+                                is_inside_pipeline(_pmap, stmt.value)
+                                or _is_inside_any_call(_pmap, stmt.value, sanitizers)
                             ):
                                 for t in targets:
                                     tainted[t] = (cn, getattr(stmt, "lineno", 1))
@@ -632,8 +644,8 @@ def _eval_source_sink_rule(rule: DeclarativeRule, docs: Sequence[CodeDocument]) 
                         cn = get_call_name(stmt.value)
                         if cn in sources:
                             if not (
-                                is_inside_pipeline(pmap, stmt.value)
-                                or _is_inside_any_call(pmap, stmt.value, sanitizers)
+                                is_inside_pipeline(_pmap, stmt.value)
+                                or _is_inside_any_call(_pmap, stmt.value, sanitizers)
                             ):
                                 for t in targets:
                                     tainted[t] = (cn, getattr(stmt, "lineno", 1))

@@ -1,51 +1,21 @@
 """Modular domain submodule `omics_bio.omics001_splits` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
-    CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Sequence,
-    TableData,
     _CELL_ID_KEYS,
     _DONOR_GROUP_KEYS,
     _FOLD_COL_RE,
     _NA_TOKENS,
     _SEQ_GROUP_KEYS,
     _SPLIT_COL_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
+    Alert,
+    Any,
+    CodeDocument,
+    Sequence,
+    TableData,
     _check_omics_feature_clones,
     _classify_split_label,
     _collect_names,
@@ -61,7 +31,6 @@ from .common import (
     canonicalize_donor_id,
     re,
 )
-
 
 # =============================================================================
 # 4. OMICS-001: Cell-Level / Donor-Unaware Split Leakage

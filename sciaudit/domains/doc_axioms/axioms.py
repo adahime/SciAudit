@@ -18,11 +18,12 @@ Implements five zero-hallucination forensic rules for closed-code manuscripts & 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
+from dataclasses import dataclass
 from typing import Any
 
+from ...types import CertaintyTier, Priority, Severity
 from .extractors import TextSegment, normalize_medical_typography
 from .stat_recalc import audit_inline_test_statistics
 
@@ -30,9 +31,9 @@ from .stat_recalc import audit_inline_test_statistics
 @dataclass(slots=True)
 class DocFinding:
     rule_id: str
-    severity: str
-    priority: str
-    certainty: str
+    severity: Severity
+    priority: Priority
+    certainty: CertaintyTier
     confidence: float
     title: str
     message: str

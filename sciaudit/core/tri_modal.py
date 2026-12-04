@@ -15,9 +15,10 @@ Source Data tables (`.xlsx`, `.csv`, `.tsv`), this module automatically:
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 from ..domains.doc_axioms.extractors import TextSegment, normalize_medical_typography
 from ..types import Alert, AuditReport, TableData
@@ -219,7 +220,7 @@ def cross_verify_manuscript_and_tables(
         return [], 0
 
     alerts: list[Alert] = []
-    seen_pairs: set[tuple[str, str, str]] = set()
+    seen_pairs: set[tuple[str, str, str, str]] = set()
     n_checked = 0
 
     for doc_path, segments in doc_segments:

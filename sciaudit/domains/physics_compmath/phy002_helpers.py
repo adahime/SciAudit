@@ -1,52 +1,19 @@
 """Modular domain submodule `physics_compmath.phy002_pinn` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
+    _ALL_SPLIT_FUNCS,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     Path,
     Sequence,
-    _ALL_SPLIT_FUNCS,
     _collect_attrs,
     _collect_names,
     _collect_names_and_attrs,
     _collect_names_outside_slices,
     _direct_calls_in_stmt,
     _eval_real_literal,
-    _extract_assign_target_labels,
     _extract_assign_targets,
     _get_call_name,
     _get_full_attr_name,
@@ -59,7 +26,6 @@ from .common import (
     dataclass,
     re,
 )
-
 
 # =============================================================================
 # 3. PHY-002: PINN / Neural Operator / QML Test Selection, Pre-Split Physics

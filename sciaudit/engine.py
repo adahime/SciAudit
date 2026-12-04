@@ -11,10 +11,11 @@ Orchestrates:
 from __future__ import annotations
 
 import importlib
-from pathlib import Path
 import re
 import time
-from typing import Any, Sequence
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 from .core.contract import load_contract, verify_contract
 from .core.leakage import (
@@ -36,7 +37,6 @@ from .profiles.loader import discover_builtin_profiles, load_profile
 from .types import (
     Alert,
     AuditReport,
-    CertaintyTier,
     CodeDocument,
     DomainCheckContext,
     DomainChecker,
@@ -113,7 +113,6 @@ _DETERMINISTIC_RULE_IDS: frozenset[str] = frozenset(
         "DOC-STAT-005",
         "DOC-STAT-006",
         "TRI-MODAL-002",
-        "CONTRACT-VIOLATION",
     }
 )
 _DETERMINISTIC_P0_CODE_RULES: frozenset[str] = frozenset(
@@ -717,7 +716,7 @@ def audit_directory(
         t0_reach = time.perf_counter()
         reach_index = build_reachability_index(target, code_docs, all_files, symbol_table=symbol_table)
         if norm_mode == "full":
-            pruned_dead_alerts = []
+            pruned_dead_alerts: list[Alert] = []
         else:
             all_alerts, pruned_dead_alerts = prune_dead_alerts(all_alerts, reach_index)
             pre_gate_alerts, _ = prune_dead_alerts(pre_gate_alerts, reach_index)

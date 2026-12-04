@@ -16,11 +16,12 @@ Rules emitted:
 
 from __future__ import annotations
 
-from datetime import datetime
 import math
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -590,7 +591,7 @@ def audit_group_isolation_tables(
             if total_distinct <= 2 and te_entity_rows >= 20:
                 continue
             sev = "CRITICAL" if (len(shared_entities) >= 3 or leak_frac >= 0.05) else "HIGH"
-            rec = {
+            rec: dict[str, Any] = {
                 "group_key": tr_hdr,
                 "n_shared_entities": len(shared_entities),
                 "n_leaked_test_rows": leaked_te_rows,

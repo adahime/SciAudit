@@ -1,39 +1,16 @@
 """Modular domain submodule `materials_chem.mat003_eval` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_boolean_or_filter_expr as _is_boolean_or_filter_expr,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
+from ...core.ast_utils import (
+    is_boolean_or_filter_expr as _is_boolean_or_filter_expr,
+)
 from .common import (
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     _collect_names,
     _collect_names_and_attrs,
     _direct_calls_in_stmt,
@@ -53,7 +30,6 @@ from .mat002_presplit import (
     _TRAIN_NAME_TOKEN_RE,
     _VAL_NAME_TOKEN_RE,
 )
-
 
 # =============================================================================
 # 4. MAT-003: Test-Set Early Stopping / Checkpoint & Hyperparameter Selection
@@ -337,7 +313,7 @@ def check_mat003_code(doc: CodeDocument) -> list[Alert]:
                     and isinstance(raw_targets[0], (ast.Tuple, ast.List))
                     and isinstance(assign_value, (ast.Tuple, ast.List))
                 ):
-                    for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts):
+                    for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts, strict=False):
                         if isinstance(t_elt, ast.Name) and _VAL_ALIAS_RE.match(t_elt.id):
                             v_names = _collect_names(v_elt)
                             v_ctor = (

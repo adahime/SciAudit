@@ -18,31 +18,58 @@ from __future__ import annotations
 
 import ast
 import math
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from functools import partial
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
 from ...core.ast_utils import (
     classify_split_label as _ast_classify_split_label,
+)
+from ...core.ast_utils import (
     collect_names as _collect_names,
+)
+from ...core.ast_utils import (
     collect_names_and_attrs as _collect_names_and_attrs,
+)
+from ...core.ast_utils import (
     direct_calls_in_stmt as _direct_calls_in_stmt,
+)
+from ...core.ast_utils import (
     extract_assign_targets as _ast_extract_assign_targets,
+)
+from ...core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ...core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
+)
+from ...core.ast_utils import (
     is_constant_false as _is_constant_false,
+)
+from ...core.ast_utils import (
     is_constant_true as _is_constant_true,
+)
+from ...core.ast_utils import (
     is_inside_pipeline as _ast_is_inside_pipeline,
+)
+from ...core.ast_utils import (
     norm_header as _norm_header,
+)
+from ...core.ast_utils import (
     pair_train_test_tables as _ast_pair_train_test_tables,
+)
+from ...core.ast_utils import (
     to_float_scalar as _ast_to_float_scalar,
+)
+from ...core.ast_utils import (
     walk_live_nodes as _walk_live_nodes,
 )
+from ...io_utils import extract_numeric_matrix
+from ...types import Alert, CodeDocument, ProfileSpec, TableData
 
 DOMAIN_NAME = "materials_chem"
 MODULE_NAME = "materials_chem"
@@ -320,3 +347,39 @@ def canonicalize_matchem_entity(val: Any, col_norm: str) -> str | None:
         return s
 
     return s.lower()
+
+__all__ = [
+    "Alert",
+    "Any",
+    "CodeDocument",
+    "DOMAIN_NAME",
+    "MODULE_NAME",
+    "Path",
+    "ProfileSpec",
+    "Sequence",
+    "TableData",
+    "_ast_classify_split_label",
+    "_ast_extract_assign_targets",
+    "_ast_is_inside_pipeline",
+    "_ast_pair_train_test_tables",
+    "_ast_to_float_scalar",
+    "_collect_names",
+    "_collect_names_and_attrs",
+    "_direct_calls_in_stmt",
+    "_get_call_name",
+    "_get_full_attr_name",
+    "_is_constant_false",
+    "_is_constant_true",
+    "_norm_header",
+    "_walk_live_nodes",
+    "ast",
+    "canonicalize_formula",
+    "canonicalize_matchem_entity",
+    "canonicalize_smiles",
+    "extract_numeric_matrix",
+    "math",
+    "np",
+    "parse_chemical_formula",
+    "partial",
+    "re",
+]

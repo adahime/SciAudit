@@ -14,10 +14,10 @@
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 import sciaudit
 from sciaudit.core.rule_dsl import load_rule_file
@@ -589,6 +589,7 @@ class TestV1NextGenArchitecture(unittest.TestCase):
             self.assertTrue((rep_self.observed_facts or {}).get("self_scan_guard"))
             import io
             from contextlib import redirect_stdout
+
             from sciaudit.cli import main as cli_main
 
             buf = io.StringIO()
@@ -603,6 +604,7 @@ class TestV1NextGenArchitecture(unittest.TestCase):
         import os
         import subprocess
         from contextlib import redirect_stderr, redirect_stdout
+
         from sciaudit.cli import main as cli_main
         from sciaudit.io_utils import peek_table_headers, read_delimited_with_raw
 

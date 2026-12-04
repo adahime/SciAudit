@@ -1,42 +1,11 @@
 """Modular domain submodule `neuro_psych_econ.stats_math` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    raw_cell as _ast_raw_cell,
-    split_r_comment as _split_r_comment,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
     Any,
     math,
 )
-
 
 # =============================================================================
 # 3. Pure-Stdlib Special Functions (Incomplete Beta & Gamma) + GRIM / GRIMMER

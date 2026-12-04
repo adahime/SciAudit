@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import re
 import time
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from pathlib import Path
 
 from .io_utils import peek_table_headers
 from .profiles.loader import discover_builtin_profiles
@@ -448,6 +448,7 @@ def profile_directory(
     if root_path.is_file() and root_path.suffix.lower() == ".zip":
         import shutil
         import zipfile
+
         from .core.archive_scan import _remap_path, extract_zip_to_temp
 
         try:

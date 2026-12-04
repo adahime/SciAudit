@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import io
 import os
-from pathlib import Path
 import sys
 import tempfile
 import unittest
 import zipfile
 from contextlib import redirect_stdout
+from pathlib import Path
 from unittest import mock
 
 import sciaudit
-from sciaudit.cli import _UNCLE_SAM_ASCII, _select_uncle_sam_banner, main as cli_main
+from sciaudit.cli import _UNCLE_SAM_ASCII, _select_uncle_sam_banner
+from sciaudit.cli import main as cli_main
 from sciaudit.domains.doc_axioms import audit_document_file, normalize_medical_typography
 
 
@@ -135,12 +136,13 @@ class TestNativeDocAxioms(unittest.TestCase):
 
 
     def test_percentage_table_rows_plural_cis_cross_col_pvalue_and_pdf_folder_no_backend(self) -> None:
+        import importlib.util
+        import shutil
         from contextlib import redirect_stderr
+
         from sciaudit.domains.doc_axioms.axioms import audit_segments
         from sciaudit.domains.doc_axioms.extractors import _parse_layout_pages_to_segments
         from sciaudit.io_utils import read_delimited_with_raw
-        import importlib.util
-        import shutil
 
         # 1. Percentage-bearing intervals under `Table S4` + plural `95% CIs` stub (Lancet #001 pattern)
         page_s4 = "\n".join([

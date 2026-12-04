@@ -19,28 +19,55 @@ from __future__ import annotations
 import ast
 import json
 import math
-from pathlib import Path
 import re
-from typing import Any, Sequence
-
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
+from collections.abc import Sequence
 from functools import partial
+from pathlib import Path
+from typing import Any
+
 from ...core.ast_utils import (
     collect_names as _collect_names,
+)
+from ...core.ast_utils import (
     collect_names_and_attrs as _collect_names_and_attrs,
+)
+from ...core.ast_utils import (
     direct_calls_in_stmt as _direct_calls_in_stmt,
+)
+from ...core.ast_utils import (
     extract_assign_targets as _ast_extract_assign_targets,
+)
+from ...core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ...core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
+)
+from ...core.ast_utils import (
     is_constant_false as _is_constant_false,
+)
+from ...core.ast_utils import (
     is_constant_true as _is_constant_true,
+)
+from ...core.ast_utils import (
     is_inside_pipeline as _ast_is_inside_pipeline,
+)
+from ...core.ast_utils import (
     norm_header as _norm_header,
+)
+from ...core.ast_utils import (
     pair_train_test_tables as _ast_pair_train_test_tables,
+)
+from ...core.ast_utils import (
     raw_cell as _ast_raw_cell,
+)
+from ...core.ast_utils import (
     stem_key as _ast_stem_key,
+)
+from ...core.ast_utils import (
     walk_live_nodes as _walk_live_nodes,
 )
+from ...types import Alert, CodeDocument, ProfileSpec, TableData
 
 DOMAIN_NAME = "ai_cv_nlp"
 MODULE_NAME = "ai_cv_nlp"
@@ -421,3 +448,55 @@ def _is_cv_split_loop(stmt: ast.For, splitter_vars: set[str]) -> bool:
     ):
         return True
     return False
+
+__all__ = [
+    "Alert",
+    "Any",
+    "CodeDocument",
+    "DOMAIN_NAME",
+    "MODULE_NAME",
+    "Path",
+    "ProfileSpec",
+    "Sequence",
+    "TableData",
+    "_CKPT_ARG_HINT_RE",
+    "_DICT_KEY_LOOP_VAR_RE",
+    "_EVAL_ALIAS_TARGET_RE",
+    "_NON_METRIC_COND_VAR_RE",
+    "_PURE_TEST_FN_NAME_RE",
+    "_TEST_ALIAS_SOURCE_RE",
+    "_TEST_COUNT_OR_INDEX_RE",
+    "_TEST_END_HOOK_RE",
+    "_TEST_LOADER_RE",
+    "_TEST_VAR_RE",
+    "_TRAIN_LOADER_RE",
+    "_TRAIN_VAR_RE",
+    "_VAL_ALIAS_TARGET_RE",
+    "_VAL_VAR_RE",
+    "_ast_pair_train_test_tables",
+    "_ast_raw_cell",
+    "_ast_stem_key",
+    "_collect_names",
+    "_collect_names_and_attrs",
+    "_collect_names_outside_slices",
+    "_direct_calls_in_stmt",
+    "_expr_has_split_subscript",
+    "_expr_references_test",
+    "_expr_references_train",
+    "_expr_references_val",
+    "_extract_assign_targets",
+    "_get_call_name",
+    "_get_full_attr_name",
+    "_is_constant_false",
+    "_is_constant_true",
+    "_is_cv_split_loop",
+    "_is_dataset_class",
+    "_is_inside_pipeline",
+    "_norm_header",
+    "_walk_live_nodes",
+    "ast",
+    "json",
+    "math",
+    "partial",
+    "re",
+]

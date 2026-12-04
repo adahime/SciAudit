@@ -31,13 +31,20 @@ static analysis:
 from __future__ import annotations
 
 import ast
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
-from .ast_utils import fast_norm_path, get_call_name, get_cached_live_nodes, get_full_attr_name, walk_live_nodes
 from ..types import CodeDocument
+from .ast_utils import (
+    fast_norm_path,
+    get_cached_live_nodes,
+    get_call_name,
+    get_full_attr_name,
+    walk_live_nodes,
+)
 
 _VAL_ARG_RE = re.compile(
     r"(?:^|_)(?:x_?val|y_?val|x_?valid|y_?valid|val_?(?:x|y|df|data|dataset|ds|set|loader|dl|split|idx|indices|files?)|"
@@ -266,7 +273,7 @@ def _summarize_function(file_norm: str, fn: ast.FunctionDef | ast.AsyncFunctionD
         arg_name = all_args[offset + idx].arg
         if isinstance(dval, ast.Constant) and dval.value is False:
             bool_false.add(arg_name)
-    for kw_a, kw_d in zip(fn.args.kwonlyargs, fn.args.kw_defaults):
+    for kw_a, kw_d in zip(fn.args.kwonlyargs, fn.args.kw_defaults, strict=False):
         if isinstance(kw_d, ast.Constant) and kw_d.value is False:
             bool_false.add(kw_a.arg)
 
@@ -562,7 +569,7 @@ def build_repo_symbol_table(
             return "VAL"
         return "OTHER"
 
-    for doc, fnorm, tree in parsed_py:
+    for doc, fnorm, _tree in parsed_py:
         for node in get_cached_live_nodes(doc):
             if not isinstance(node, ast.Call):
                 continue
@@ -619,7 +626,7 @@ def build_repo_symbol_table(
     # Derive always-false default parameters ONLY for explicitly called functions (without *args/**kwargs)
     # and ONLY for test/eval/debug toggle flags (never general preprocessing flags like `scale=False`).
     _TEST_TOGGLE_PARAM_RE = re.compile(r"(?:test|eval|debug|oracle|cheat|leak|val_?as_?test)", re.IGNORECASE)
-    for fnorm, fsums in symtab.summaries_by_file.items():
+    for _fnorm, fsums in symtab.summaries_by_file.items():
         for fs in fsums.values():
             fkey = (fs.file_norm, fs.name)
             if fkey not in func_called or fkey in func_called_with_star:
@@ -656,7 +663,7 @@ def build_repo_symbol_table(
     yaml_dis, yaml_val_keys = _scan_yaml_configs(all_files)
     py_cfg_false: set[str] = set()
     py_cfg_true: set[str] = set()
-    for doc, fnorm, tree in parsed_py:
+    for doc, _fnorm, _tree in parsed_py:
         low_name = Path(doc.path).name.lower()
         is_cfg_file = any(k in low_name for k in ("config", "default", "cfg", "option", "setting"))
         for node in get_cached_live_nodes(doc):

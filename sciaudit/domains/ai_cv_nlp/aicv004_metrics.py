@@ -1,47 +1,22 @@
 """Modular domain submodule `ai_cv_nlp.aicv004_metrics` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import json
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
+    _NA_TOKENS,
     DOMAIN_NAME,
     MODULE_NAME,
+    Alert,
+    Any,
     ProfileSpec,
     Sequence,
     TableData,
-    _NA_TOKENS,
     _ast_raw_cell,
     _norm_header,
     math,
     partial,
     re,
 )
-
 
 # =============================================================================
 # 5. AICV-004: AI Benchmark Metric Identity & Hard Axiom Violations (P0 CRITICAL)

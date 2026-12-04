@@ -1,45 +1,15 @@
 """Modular domain submodule `neuro_psych_econ.npe003_axioms` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    raw_cell as _ast_raw_cell,
-    split_r_comment as _split_r_comment,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
+    _NA_TOKENS,
     DOMAIN_NAME,
     MODULE_NAME,
+    Alert,
+    Any,
     Sequence,
     TableData,
-    _NA_TOKENS,
     _ast_raw_cell,
     _norm_header,
     math,
@@ -55,7 +25,6 @@ from .stats_math import (
     pvalue_from_t,
     pvalue_from_z,
 )
-
 
 # =============================================================================
 # 6. NPE-003: Psych & Social Science Statistical Arithmetic Iron Laws
@@ -630,7 +599,7 @@ def audit_npe_table_arithmetic(table: TableData) -> list[Alert]:
 
         # --- Part D: Inline APA stat strings in table cells (e.g. `t(28) = 1.12, p = 0.002`) ---
         if not row_skip_statcheck:
-            for c_idx, cell in enumerate(row):
+            for _c_idx, cell in enumerate(row):
                 if not isinstance(cell, str) or len(cell) < 10 or "p" not in cell.lower():
                     continue
                 if _NPE3_ADJ_OR_NONPARAM_P_RE.search(cell):

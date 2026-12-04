@@ -17,13 +17,11 @@ Covers:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
-import numpy as np
+from pathlib import Path
 
 from sciaudit import (
     CodeDocument,
@@ -37,11 +35,9 @@ from sciaudit import (
 )
 from sciaudit.domains.omics_bio import (
     audit_omics_split_tables,
-    audit_sequence_split_tables,
     canonicalize_bio_sequence,
     canonicalize_donor_id,
     check_omics001_code,
-    check_omics001_tabular,
     check_omics002_code,
     check_omics003_code,
     check_omics004_code,

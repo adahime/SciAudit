@@ -8,8 +8,8 @@ flow-sensitive taint state machine.
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass, field
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..types import CodeDocument
@@ -948,7 +948,7 @@ def _scan_callable_for_presplit_fit(
                             found = (t_cls, getattr(call, "lineno", getattr(stmt, "lineno", 1)))
                             return
                 if not guarded and not _is_inside_pipeline(parent_map, call):
-                    from .taint_column_flow import _is_functional_preproc_call, _expr_reduction_sources
+                    from .taint_column_flow import _expr_reduction_sources, _is_functional_preproc_call
                     fn_pre = _is_functional_preproc_call(call)
                     if fn_pre and call.args:
                         arg0_names = _collect_names_and_attrs(call.args[0])

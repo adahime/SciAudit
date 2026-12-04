@@ -1,43 +1,13 @@
 """Modular domain submodule `omics_bio.omics002_batch` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     Sequence,
     _collect_names,
     _collect_names_and_attrs,
@@ -59,7 +29,6 @@ from .omics001_splits import (
     _PY_RANDOM_SPLITTERS,
     _R_SUPERVISED_ML_HINT_RE,
 )
-
 
 # =============================================================================
 # 5. OMICS-002: Pre-Split Global Batch Correction, Normalization & HVG Leakage
@@ -282,7 +251,6 @@ def check_omics002_python(doc: CodeDocument) -> list[Alert]:
             parent_map[child] = parent
 
     splitter_vars: set[str] = set()
-    viz_only_pca_vars: set[str] = set()
     # Identify 2D/3D visualization-only PCA instances (`PCA(n_components=2)` / `PCA(n_components=3)`)
     # whose projected output is only used for plotting (`plt`/`sns`/`scatter`/`savefig`), not ML modeling!
     _VIZ_PLOT_CALLS = frozenset({"scatter", "scatterplot", "plot", "savefig", "figure", "subplots", "imshow", "jointplot", "pairplot", "lmplot"})
@@ -693,8 +661,8 @@ def check_omics002_python(doc: CodeDocument) -> list[Alert]:
                     if split_seen_line is None:
                         split_seen_line = cline
                     used_names: set[str] = set()
-                    for a in call.args:
-                        used_names |= _collect_names(a)
+                    for call_arg in call.args:
+                        used_names |= _collect_names(call_arg)
                     for kw in call.keywords:
                         used_names |= _collect_names(kw.value)
                     leaked = [(v, pre_split_vars[v]) for v in sorted(used_names) if v in pre_split_vars]

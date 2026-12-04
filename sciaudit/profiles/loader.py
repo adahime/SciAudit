@@ -12,9 +12,10 @@ Supports:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import re
-from typing import Any, Sequence
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 from ..types import ProfileSpec
 

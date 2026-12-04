@@ -8,12 +8,12 @@ from __future__ import annotations
 import csv
 import io
 import json
-from pathlib import Path
 import re
+import zipfile
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as xml_escape
-import zipfile
 
 import numpy as np
 
@@ -155,9 +155,9 @@ def _resolve_sheet_targets(zf: zipfile.ZipFile) -> list[tuple[str, str]]:
                 if _local_name(k) == "id":
                     rid = v
                     break
-            target = rels_map.get(rid or "")
-            if target and target in names:
-                sheets.append((sheet_name, target))
+            rel_target = rels_map.get(rid or "")
+            if rel_target and rel_target in names:
+                sheets.append((sheet_name, rel_target))
             else:
                 sheet_id = elem.attrib.get("sheetId", str(len(sheets) + 1))
                 guess = f"xl/worksheets/sheet{sheet_id}.xml"
@@ -974,7 +974,7 @@ def read_tables(path: str | Path) -> list[TableData]:
         for sheet_name, (t_rows, r_rows, r_nums, formulas) in sheets.items():
             sheet_vals: dict[tuple[int, int], Any] = {}
             if formulas:
-                for r_num, row_vals in zip(r_nums, t_rows):
+                for r_num, row_vals in zip(r_nums, t_rows, strict=False):
                     for c_idx, cv in enumerate(row_vals):
                         if cv is not None:
                             sheet_vals[(r_num, c_idx)] = cv

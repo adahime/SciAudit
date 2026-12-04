@@ -1,51 +1,21 @@
 """Modular domain submodule `omics_bio.omics004_seq` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from dataclasses import dataclass
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...io_utils import extract_numeric_matrix
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    classify_split_label as _ast_classify_split_label,
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    collect_names_attrs_strings as _ast_collect_names_attrs_strings,
-    count_delims_outside_quotes as _count_delims_outside_quotes,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    parse_r_statements as _ast_parse_r_statements,
-    stem_key as _ast_stem_key,
-    strip_r_comment as _strip_r_comment,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
-    CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Path,
-    Sequence,
-    TableData,
     _FOLD_COL_RE,
     _NA_TOKENS,
     _SEQ_CLUSTER_KEYS,
     _SEQ_GROUP_KEYS,
     _SPLIT_COL_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
+    Alert,
+    Any,
+    CodeDocument,
+    Path,
+    Sequence,
+    TableData,
     _classify_split_label,
     _collect_names,
     _collect_names_and_attrs,
@@ -79,7 +49,6 @@ from .omics002_batch import (
     _TRAIN_VAR_RE,
     _VAL_VAR_RE,
 )
-
 
 # =============================================================================
 # 7. OMICS-004: Biological Sequence Homology Split Leakage + Omics Test-Gated Eval
@@ -603,7 +572,7 @@ def check_omics004_python(doc: CodeDocument) -> list[Alert]:
                                 {"leakage_type": "val_equals_test_alias", "target": tname, "source": direct_te[0]},
                             )
                 elif len(raw_targets) == 1 and isinstance(raw_targets[0], (ast.Tuple, ast.List)) and isinstance(assign_value, (ast.Tuple, ast.List)):
-                    for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts):
+                    for t_elt, v_elt in zip(raw_targets[0].elts, assign_value.elts, strict=False):
                         if isinstance(t_elt, ast.Name) and _VAL_ALIAS_TGT_RE.match(t_elt.id):
                             direct_te = [n for n in _collect_names(v_elt) if n in test_tainted or _TEST_ALIAS_SRC_RE.match(n)]
                             if direct_te:
@@ -660,8 +629,8 @@ def check_omics004_python(doc: CodeDocument) -> list[Alert]:
                 # (b) early_stopping(test_loss, model) / scheduler.step(test_loss)
                 if "early_stop" in cname.lower() or (cname == "step" and isinstance(call.func, ast.Attribute) and "sched" in _get_full_attr_name(call.func.value).lower()):
                     es_te: list[str] = []
-                    for a in call.args:
-                        es_te.extend(_expr_test(a))
+                    for call_arg in call.args:
+                        es_te.extend(_expr_test(call_arg))
                     for kw in call.keywords:
                         es_te.extend(_expr_test(kw.value))
                     es_te = sorted(set(es_te))

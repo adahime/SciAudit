@@ -23,36 +23,67 @@ Implements 4 crisp, statically decidable forensic rule families:
 from __future__ import annotations
 
 import ast
+import math
+import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-import math
+from functools import partial
 from pathlib import Path
-import re
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
 from ...core.ast_utils import (
     collect_names as _collect_names,
+)
+from ...core.ast_utils import (
     collect_names_and_attrs as _collect_names_and_attrs,
+)
+from ...core.ast_utils import (
     direct_calls_in_stmt as _direct_calls_in_stmt,
+)
+from ...core.ast_utils import (
     extract_assign_targets as _ast_extract_assign_targets,
+)
+from ...core.ast_utils import (
     get_call_name as _get_call_name,
+)
+from ...core.ast_utils import (
     get_full_attr_name as _get_full_attr_name,
+)
+from ...core.ast_utils import (
     is_constant_false as _is_constant_false,
+)
+from ...core.ast_utils import (
     is_constant_true as _is_constant_true,
+)
+from ...core.ast_utils import (
     is_inside_pipeline as _ast_is_inside_pipeline,
+)
+from ...core.ast_utils import (
     norm_header as _norm_header,
+)
+from ...core.ast_utils import (
     pair_train_test_tables as _ast_pair_train_test_tables,
+)
+from ...core.ast_utils import (
     raw_cell as _ast_raw_cell,
+)
+from ...core.ast_utils import (
     split_single_table as _ast_split_single_table,
+)
+from ...core.ast_utils import (
     stem_key as _ast_stem_key,
+)
+from ...core.ast_utils import (
     to_float_scalar as _ast_to_float_scalar,
+)
+from ...core.ast_utils import (
     walk_live_nodes as _walk_live_nodes,
 )
+from ...types import Alert, CodeDocument, ProfileSpec, TableData
 
 DOMAIN_NAME = "physics_compmath"
 MODULE_NAME = "physics_compmath"
@@ -293,3 +324,49 @@ def _eval_real_literal(node: ast.AST) -> float | None:
             return None
         return -inner if isinstance(node.op, ast.USub) else inner
     return None
+
+__all__ = [
+    "Alert",
+    "Any",
+    "CodeDocument",
+    "Counter",
+    "DOMAIN_NAME",
+    "MODULE_NAME",
+    "Path",
+    "ProfileSpec",
+    "Sequence",
+    "TableData",
+    "_PCT_HDR_RE",
+    "_ast_pair_train_test_tables",
+    "_ast_split_single_table",
+    "_ast_stem_key",
+    "_collect_attrs",
+    "_collect_names",
+    "_collect_names_and_attrs",
+    "_collect_names_outside_slices",
+    "_direct_calls_in_stmt",
+    "_eval_const_scalar",
+    "_eval_real_literal",
+    "_extract_assign_target_labels",
+    "_extract_assign_targets",
+    "_extract_imports",
+    "_get_call_name",
+    "_get_full_attr_name",
+    "_get_self_attr_key",
+    "_is_constant_false",
+    "_is_constant_true",
+    "_is_inside_pipeline",
+    "_norm_header",
+    "_parse_numeric_cell",
+    "_raw_cell",
+    "_to_float_scalar",
+    "_walk_live_nodes",
+    "ast",
+    "dataclass",
+    "datetime",
+    "field",
+    "math",
+    "np",
+    "partial",
+    "re",
+]

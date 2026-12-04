@@ -13,11 +13,12 @@ GitHub source zip, or Source-Data archive) directly into `sciaudit scan` or
 
 from __future__ import annotations
 
-from pathlib import Path
 import shutil
 import tempfile
-from typing import Any, Callable
 import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from ..types import AuditReport
 

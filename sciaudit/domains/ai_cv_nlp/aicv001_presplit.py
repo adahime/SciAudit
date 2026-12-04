@@ -1,38 +1,8 @@
 """Modular domain submodule `ai_cv_nlp.aicv001_presplit` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import json
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
-    CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
-    Path,
     _SPLIT_FUNCS,
     _SPLIT_KW_NAMES,
     _TEST_LOADER_RE,
@@ -44,6 +14,12 @@ from .common import (
     _VAL_ALIAS_TARGET_RE,
     _VAL_SPLIT_LITERALS,
     _VAL_VAR_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
+    Alert,
+    Any,
+    CodeDocument,
+    Path,
     _collect_names,
     _direct_calls_in_stmt,
     _expr_has_split_subscript,
@@ -61,7 +37,6 @@ from .common import (
     ast,
     re,
 )
-
 
 # =============================================================================
 # 2. AICV-001: Pre-Split Augmentation, Oversampling & Vectorizer/Tokenizer Leakage

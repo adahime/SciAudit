@@ -13,11 +13,11 @@ Verifies:
 
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
 import time
 import unittest
 import zipfile
+from pathlib import Path
 
 from sciaudit import (
     TableData,

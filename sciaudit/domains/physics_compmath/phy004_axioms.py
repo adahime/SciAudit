@@ -1,47 +1,18 @@
 """Modular domain submodule `physics_compmath.phy004_axioms` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-from collections import Counter
-from dataclasses import dataclass, field
-from datetime import datetime
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-import numpy as np
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    split_single_table as _ast_split_single_table,
-    stem_key as _ast_stem_key,
-    to_float_scalar as _ast_to_float_scalar,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
+    _PCT_HDR_RE,
+    DOMAIN_NAME,
+    MODULE_NAME,
     Alert,
     Any,
     CodeDocument,
-    DOMAIN_NAME,
-    MODULE_NAME,
     Path,
     ProfileSpec,
     Sequence,
     TableData,
-    _PCT_HDR_RE,
     _eval_real_literal,
     _norm_header,
     _parse_numeric_cell,
@@ -55,7 +26,6 @@ from .phy003_quantum_mcmc import (
     _SIGNED_OR_DIFF_MODIFIER_RE,
     _infer_col_is_percent,
 )
-
 
 # =============================================================================
 # 5. PHY-004: Thermodynamic, Conservation-Law & Physical Hard-Bound Violations
@@ -213,11 +183,12 @@ def check_phy004_tabular(
             parsed: list[tuple[int, float, bool]],
             loc: str,
             labels_map: dict[int, str],
+            _tbl: TableData = tbl,
         ) -> bool:
             """Return `is_pct` for downstream optical T+R+A conservation check."""
             if not parsed:
                 return False
-            if (tbl.source_file or tbl.name, loc) in stat006_locs or (tbl.source_file, loc) in stat006_locs:
+            if (_tbl.source_file or _tbl.name, loc) in stat006_locs or (_tbl.source_file, loc) in stat006_locs:
                 return False
 
             bad: list[dict[str, Any]] = []
@@ -279,10 +250,10 @@ def check_phy004_tabular(
                         priority="P0",
                         title=title,
                         message=(
-                            f"{len(bad)} value(s) in `{label}` of '{tbl.name}' violate hard physical "
+                            f"{len(bad)} value(s) in `{label}` of '{_tbl.name}' violate hard physical "
                             f"bounds (e.g., row {ex['row']} reports {ex['value']:g})."
                         ),
-                        file=tbl.source_file or tbl.name,
+                        file=_tbl.source_file or _tbl.name,
                         location=loc,
                         evidence={
                             "violation_type": vtype,
@@ -331,7 +302,6 @@ def check_phy004_tabular(
         opt_cols = [c for c in (opt_t_j, opt_r_j, opt_a_j) if c is not None]
         if len(opt_cols) >= 2 and not _OPTICAL_EXEMPT_RE.search(tbl_ctx):
             any_pct = any(col_pct_map.get(c, False) for c in opt_cols)
-            limit = 100.5 if any_pct else 1.005
             tra_bad: list[dict[str, Any]] = []
             for r_idx, row in enumerate(tbl.rows):
                 if _OPTICAL_EXEMPT_RE.search(row_lbl_map.get(r_idx, "")):
@@ -502,7 +472,7 @@ def check_phy004_code(
                 _check_scalar(node.targets[0].id, v_num, getattr(node, "lineno", 1), in_dict=False)
         elif isinstance(node, ast.Dict):
             dict_tra: dict[str, float] = {}
-            for k_n, v_n in zip(node.keys, node.values):
+            for k_n, v_n in zip(node.keys, node.values, strict=False):
                 if isinstance(k_n, ast.Constant) and isinstance(k_n.value, str):
                     v_num = _eval_real_literal(v_n)
                     if v_num is not None:

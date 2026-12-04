@@ -1,40 +1,16 @@
 """Modular domain submodule `ai_cv_nlp.aicv003_clones` (SciAudit v1.0)."""
 
 from __future__ import annotations
-import ast
-import json
-import math
-from pathlib import Path
-import re
-from typing import Any, Sequence
-from ...types import Alert, CodeDocument, DomainCheckContext, ProfileSpec, TableData
-from functools import partial
-from ...core.ast_utils import (
-    collect_names as _collect_names,
-    collect_names_and_attrs as _collect_names_and_attrs,
-    direct_calls_in_stmt as _direct_calls_in_stmt,
-    extract_assign_targets as _ast_extract_assign_targets,
-    get_call_name as _get_call_name,
-    get_full_attr_name as _get_full_attr_name,
-    is_constant_false as _is_constant_false,
-    is_constant_true as _is_constant_true,
-    is_inside_pipeline as _ast_is_inside_pipeline,
-    norm_header as _norm_header,
-    pair_train_test_tables as _ast_pair_train_test_tables,
-    raw_cell as _ast_raw_cell,
-    stem_key as _ast_stem_key,
-    walk_live_nodes as _walk_live_nodes,
-)
 
 from .common import (
-    Alert,
-    Any,
+    _NA_TOKENS,
     DOMAIN_NAME,
     MODULE_NAME,
+    Alert,
+    Any,
     Path,
     Sequence,
     TableData,
-    _NA_TOKENS,
     _ast_pair_train_test_tables,
     _ast_stem_key,
     _norm_header,
@@ -43,7 +19,6 @@ from .common import (
     partial,
     re,
 )
-
 
 # =============================================================================
 # 4. AICV-003: Cross-Split Sample/Text/Image-Path Duplicates & Label Conflicts
@@ -466,7 +441,7 @@ def audit_aicv_split_tables(
                 if len(tr_l) == 1 and len(te_l) == 1 and tr_l != te_l:
                     conflicts.append(k)
 
-        if conflicts:
+        if conflicts and lbl_col is not None:
             alerts.append(
                 Alert(
                     rule_id="AICV-003",
