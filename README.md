@@ -4,9 +4,10 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-stdlib_%2B_NumPy-0f766e.svg)](pyproject.toml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24617211.svg)](https://doi.org/10.5281/zenodo.24617211)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
+[![Interactive Portal](https://img.shields.io/badge/Interactive_Register-196_Flagship_VoRs-047857.svg)](https://adahime.github.io/)
 
-**English** | [简体中文](README_CN.md) | [Changelog](CHANGELOG.md)
+**English** | [简体中文](README_CN.md) | [Interactive 196-Article Portal](https://adahime.github.io/) | [Changelog](CHANGELOG.md)
 
 **Deterministic static analyzer for scientific code, supplementary `.xlsx`/`.csv` Source Data (including live formulas), and full-text manuscripts (`.pdf`/`.docx`/`.xml`/`.html`), built strictly on the Python standard library and NumPy.**
 
@@ -41,10 +42,13 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, multi
 
 ---
 
-## Empirical Highlights & Companion Advisory (`advisory-2026-11-28/`)
+## Empirical Highlights & Public Registers
 
-- **Cross-Discipline Q1 Audit (`8,572` studies, 7 disciplines):** `216` line-verified reproducible defects across 72 journals and conferences (`0 / 215` active papers carried a prior correction; master salted archive at [doi:10.5281/zenodo.24581040](https://doi.org/10.5281/zenodo.24581040)).
-- **Flagship Main-Journal Register (`34` cases in *Nature*, *Science*, and *Cell*):** Included directly in [`advisory-2026-11-28/`](advisory-2026-11-28/) and permanently archived at CERN Zenodo ([doi:10.5281/zenodo.24617211](https://doi.org/10.5281/zenodo.24617211)):
+- **Flagship 7-Journal Unredacted Registers (`196` Manually Verified VoR Articles, Dec 2026):** Fully unredacted open registers and machine-readable Master Excel workbook permanently archived at CERN Zenodo ([doi:10.5281/zenodo.24752563](https://doi.org/10.5281/zenodo.24752563)) and searchable online at **[adahime.github.io](https://adahime.github.io/)** (`167` no published erratum, `29` unfixed in unrelated errata; `152` direct official open file/PMC/repository links; strictly verified against final publisher Versions-of-Record excluding NIHMS author manuscripts):
+  - **CNS Flagships (`68` articles):** *Nature* (`45`), *Cell* (`14`), and *Science* (`9`), totaling `19,248` OpenAlex citations (`Tier 1: 8`, `Tier 2: 36`, `Tier 3: 24`; `58` no erratum + `10` unfixed) — including held-out test-set `lda.fit(X_test, y_test)` (*Science* 2023), `17,286` paired `T.TEST(..., 2, 1)` formulas labeled unpaired BH-FDR where `1,876` printed significant cells collapse to `1` upon exact recalculation (*Nature* 2022), overwritten ROC predictions (*Cell* 2023), and 100-seed `=TTEST` pseudo-replication (*Nature* 2025).
+  - **Big-4 Medical Uniform Random Sample (`128 / 3,500` VoRs = `3.66%`; `208` distinct error items / `214` cells):** `875` uniformly sampled published articles per journal — *The BMJ* `63/875` (`7.20%`), *The Lancet* `30/875` (`3.43%`), *JAMA* `22/875` (`2.51%`), and *NEJM* `13/875` (`1.49%`) (`Tier 1: 9`, `Tier 2: 73`, `Tier 3: 46`; `109` no erratum + `19` unfixed).
+- **Earlier Cross-Discipline Q1 Audit (`8,572` studies, 7 disciplines):** `216` line-verified reproducible defects across 72 journals and conferences (`0 / 215` active papers carried a prior correction; master salted archive at [doi:10.5281/zenodo.24581040](https://doi.org/10.5281/zenodo.24581040)).
+- **Earlier CNS Code-Execution Advisory (`advisory-2026-11-28/`, `34` cases in *Nature*, *Science*, and *Cell*):** Included directly in [`advisory-2026-11-28/`](advisory-2026-11-28/) and archived at CERN Zenodo ([doi:10.5281/zenodo.24617211](https://doi.org/10.5281/zenodo.24617211)):
   - [`01_CNS_34_Empirical_Register_EN.pdf`](advisory-2026-11-28/01_CNS_34_Empirical_Register_EN.pdf) ([CN](advisory-2026-11-28/01_CNS_34_Empirical_Register_CN.pdf) | [CSV](advisory-2026-11-28/01_CNS_34_Empirical_Register.csv)) — Pure objective empirical record (`12,670` OpenAlex / `10,394` Crossref citations; `0 / 34` prior defect-addressing notices), with **3** fully open reproducible benchmarks (`CNS-01`–`CNS-03`) and **31** COPE-escrowed 256-bit salted SHA-256 commitments (`CNS-04`–`CNS-34`).
   - [`02_Position_Note_Automated_Verification_EN.pdf`](advisory-2026-11-28/02_Position_Note_Automated_Verification_EN.pdf) ([CN](advisory-2026-11-28/02_Position_Note_Automated_Verification_CN.pdf)) — Two-page technical position note: *Putting a Saddle on AI-Era Science: A Technical Case for Automated Pre-Publication Code and Source-Data Verification*.
   - [`reproduce_3_exemplars.py`](advisory-2026-11-28/reproduce_3_exemplars.py) & [`verify_salted_commitment.py`](advisory-2026-11-28/verify_salted_commitment.py) — Standalone zero-dependency verification scripts.

@@ -4,9 +4,10 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-stdlib_%2B_NumPy-0f766e.svg)](pyproject.toml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24617211.svg)](https://doi.org/10.5281/zenodo.24617211)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
+[![Interactive Portal](https://img.shields.io/badge/交互式台账-196_篇顶刊实锤-047857.svg)](https://adahime.github.io/)
 
-[English](README.md) | **简体中文** | [版本更新历程](CHANGELOG.md)
+[English](README.md) | **简体中文** | [196 篇交互式检索官网](https://adahime.github.io/) | [版本更新历程](CHANGELOG.md)
 
 **面向科研代码、`.xlsx`/`.csv` 源数据附表（含底层公式）与论文手稿全文（`.pdf`/`.docx`/`.xml`/`.html`）的确定性静态核验引擎，完全基于 Python 标准库与 NumPy 构建。**
 
@@ -41,10 +42,13 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ---
 
-## 实证研究亮点与配套技术公报 (`advisory-2026-11-28/`)
+## 实证研究亮点与公开实锤台账
 
-- **跨七大学科 Q1 大规模审计（`8,572` 篇论文）：** 跨 72 本期刊与顶会逐行人工复核确认 `216` 例可复现缺陷（`0 / 215` 篇在刊论文此前带有纠错通告；总加盐存证库见 [doi:10.5281/zenodo.24581040](https://doi.org/10.5281/zenodo.24581040)）。
-- **三大顶刊正刊实证台账（*Nature*、*Science*、*Cell* 正刊 `34` 例）：** 直接内置于 [`advisory-2026-11-28/`](advisory-2026-11-28/) 并永久归档于 CERN Zenodo（[doi:10.5281/zenodo.24617211](https://doi.org/10.5281/zenodo.24617211)）：
+- **七大顶刊无脱敏实证台账（`196` 篇人工逐条核验正式出版版 VoR，2026 年 12 月）：** 完整无脱敏双卷 PDF 与配套可机读主表 Excel 已永久归档于 CERN Zenodo（[doi:10.5281/zenodo.24752563](https://doi.org/10.5281/zenodo.24752563)），并同步上线交互式检索官网 **[adahime.github.io](https://adahime.github.io/)**（`167` 篇无既有勘误、`29` 篇无关勘误未修；内含 `152` 条官方直达文件/PMC/代码仓库链接；严格依据最终正式出版版核验，零 NIHMS 稿件）：
+  - **CNS 三大顶刊（`68` 篇）：** *Nature*（`45`）、*Cell*（`14`）、*Science*（`9`），累计 `19,248` 次 OpenAlex 引用（`Tier 1: 8`、`Tier 2: 36`、`Tier 3: 24`；`58` 篇无勘误 + `10` 篇未修），涵盖直接拿测试集训练的 `lda.fit(X_test, y_test)`（*Science* 2023）、`17,286` 条标称非配对 BH-FDR 实际为配对 `T.TEST(..., 2, 1)` 且重算后 `1,876` 个显著单元格崩塌至仅剩 `1` 个（*Nature* 2022）、变量覆盖画重 ROC 曲线（*Cell* 2023）以及 100 次随机种子 `=TTEST` 伪重复（*Nature* 2025）等硬伤。
+  - **医学四大刊均匀随机抽样（`128 / 3,500` 篇 = `3.66%`；共 `208` 项独立错误 / `214` 格）：** 每刊均匀随机抽样 `875` 篇正式出版版——*The BMJ* `63/875`（`7.20%`）、*The Lancet* `30/875`（`3.43%`）、*JAMA* `22/875`（`2.51%`）、*NEJM* `13/875`（`1.49%`）（`Tier 1: 9`、`Tier 2: 73`、`Tier 3: 46`；`109` 篇无勘误 + `19` 篇未修）。
+- **早期跨七大学科 Q1 大规模审计（`8,572` 篇论文）：** 跨 72 本期刊与顶会逐行人工复核确认 `216` 例可复现缺陷（`0 / 215` 篇在刊论文此前带有纠错通告；总加盐存证库见 [doi:10.5281/zenodo.24581040](https://doi.org/10.5281/zenodo.24581040)）。
+- **早期三大顶刊代码执行技术公报（`advisory-2026-11-28/`，*Nature*、*Science*、*Cell* 正刊 `34` 例）：** 直接内置于 [`advisory-2026-11-28/`](advisory-2026-11-28/) 并归档于 CERN Zenodo（[doi:10.5281/zenodo.24617211](https://doi.org/10.5281/zenodo.24617211)）：
   - [`01_CNS_34_Empirical_Register_CN.pdf`](advisory-2026-11-28/01_CNS_34_Empirical_Register_CN.pdf)（[EN](advisory-2026-11-28/01_CNS_34_Empirical_Register_EN.pdf) | [CSV](advisory-2026-11-28/01_CNS_34_Empirical_Register.csv)）：纯客观实证记录（OpenAlex 被引 `12,670` 次 / Crossref 被引 `10,394` 次；`0 / 34` 既有纠错通告），含 **3** 例完全公开的可复现基准（`CNS-01`–`CNS-03`）与 **31** 例 COPE 保密托管 256 位加盐 SHA-256 承诺（`CNS-04`–`CNS-34`）。
   - [`02_Position_Note_Automated_Verification_CN.pdf`](advisory-2026-11-28/02_Position_Note_Automated_Verification_CN.pdf)（[EN](advisory-2026-11-28/02_Position_Note_Automated_Verification_EN.pdf)）：两页技术倡议书《给 AI 时代的科研套上马鞍：关于建立自动化代码与源数据投前核验机制的技术倡议》。
   - [`reproduce_3_exemplars.py`](advisory-2026-11-28/reproduce_3_exemplars.py) 与 [`verify_salted_commitment.py`](advisory-2026-11-28/verify_salted_commitment.py)：零依赖独立验真脚本。
