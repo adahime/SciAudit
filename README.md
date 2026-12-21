@@ -35,6 +35,10 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, multi
 - Writing your manuscript for you
 - Casting a spell on Reviewer #2, predicting lottery numbers, or auditing `SciAudit`'s own source tree
 
+
+
+> **Open-Source vs. Forensic Scope:** This open-source release is strictly designed for constructive pre-submission verification and routine peer-review screening of code, formulas, and statistical tables. Deep cell-level forensic extensions for post-publication manipulation auditing (such as OpenXML metadata provenance and multi-dimensional numerical perturbation probes) are maintained separately as closed-source modules to prevent adversarial evasion; for editorial or institutional integrity inquiries, see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md).
+
 ### What's New in v1.1.0 ([full changelog](CHANGELOG.md))
 - Live `.xlsx` formula auditing (`CORE-STAT-006`): verifies underlying spreadsheet formulas against cached display values and flags truncated or drifted summary ranges without extra dependencies.
 - Deeper DataFrame and helper taint tracking: catches pre-split leakage routed through column assignments, `concat`-then-slice pipelines, and splitting helpers while ignoring unused scaled copies and mask indexing.
