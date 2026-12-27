@@ -7,7 +7,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
 [![Interactive Portal](https://img.shields.io/badge/Interactive_Register-196_Flagship_VoRs-047857.svg)](https://adahime.github.io/)
 
-**English** | [简体中文](README_CN.md) | [Interactive 196-Article Portal](https://adahime.github.io/) | [Changelog](CHANGELOG.md)
+**English** | [简体中文](README_CN.md) | [Interactive 196-Article Portal](https://adahime.github.io/) | [Due Diligence & Consulting](PUBLISHER_INTEGRATION.md) | [Changelog](CHANGELOG.md)
 
 **Deterministic static analyzer for scientific code, supplementary `.xlsx`/`.csv` Source Data (including live formulas), and full-text manuscripts (`.pdf`/`.docx`/`.xml`/`.html`), built strictly on the Python standard library and NumPy.**
 
@@ -37,7 +37,7 @@ SciAudit inspects Python, R, R Markdown, Jupyter notebooks, MATLAB, Stata, multi
 
 
 
-> **Open-Source vs. Forensic Scope:** This open-source release is strictly designed for constructive pre-submission verification and routine peer-review screening of code, formulas, and statistical tables. Deep cell-level forensic extensions for post-publication manipulation auditing (such as OpenXML metadata provenance and multi-dimensional numerical perturbation probes) are maintained separately as closed-source modules to prevent adversarial evasion; for editorial or institutional integrity inquiries, see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md).
+> **Open-Source Scope & Private Forensics / Due Diligence:** This open-source repository is built for pre-submission self-checks and routine peer review of code, spreadsheet formulas, and statistical tables. Deeper forensic modules for auditing altered source data (OpenXML edit provenance, instrument quantization checks, and cross-workbook decimal matching) are maintained in a separate private codebase to prevent adversarial evasion. For biotech investment due diligence, institutional or legal reviews, private pre-submission audits, or publisher integration, see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md) or email `takuru1048596@gmail.com`.
 
 ### What's New in v1.1.0 ([full changelog](CHANGELOG.md))
 - Live `.xlsx` formula auditing (`CORE-STAT-006`): verifies underlying spreadsheet formulas against cached display values and flags truncated or drifted summary ranges without extra dependencies.
@@ -322,10 +322,10 @@ I warmly invite researchers in metascience, statistical auditing, and scholarly 
 
 ---
 
-## License & Publisher Integration
+## License, Due Diligence & Publisher Integration
 
 - **Open Source (`Apache-2.0`):** SciAudit is permissively licensed under the **Apache License, Version 2.0** (see [`LICENSE`](LICENSE)) — free to install, evaluate, modify, and integrate in academic labs, corporate workstations, and publishing pipelines with zero copyleft restrictions.
-- **Publisher Pilots & Confidential COPE Disclosures:** For turnkey submission-pipeline integration, custom rule calibration, or unconditional free COPE verification dossiers for embargoed register cases, see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md).
+- **Biotech Due Diligence, Consulting & Publisher Integration:** Available for confidential biotech/fund source-data due diligence, institutional or legal audits, publisher pipeline integration, and free COPE verification dossiers for embargoed register cases; see [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md).
 
 ## Responsible Use
 

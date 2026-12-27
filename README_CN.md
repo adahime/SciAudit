@@ -7,7 +7,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
 [![Interactive Portal](https://img.shields.io/badge/交互式台账-196_篇顶刊实锤-047857.svg)](https://adahime.github.io/)
 
-[English](README.md) | **简体中文** | [196 篇交互式检索官网](https://adahime.github.io/) | [版本更新历程](CHANGELOG.md)
+[English](README.md) | **简体中文** | [196 篇交互式检索官网](https://adahime.github.io/) | [尽调咨询与出版商合作](PUBLISHER_INTEGRATION.md) | [版本更新历程](CHANGELOG.md)
 
 **面向科研代码、`.xlsx`/`.csv` 源数据附表（含底层公式）与论文手稿全文（`.pdf`/`.docx`/`.xml`/`.html`）的确定性静态核验引擎，完全基于 Python 标准库与 NumPy 构建。**
 
@@ -37,7 +37,7 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 
 
-> **开源版与深度取证模块边界说明：** 本开源仓库专为投稿前建设性自查与日常同行评审设计，聚焦代码数据流、公式区间与统计表一致性核验。针对发表后数据篡改审计的底层取证扩展模块（如 OpenXML 元数据溯源与多维数值扰动探针）为防止对抗性规避而独立闭源维护；期刊编辑部或机构科研诚信合作请参阅 [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md)。
+> **开源版边界与商业尽调 / 机构合作：** 本开源仓库面向投稿前自查与日常同行评审，聚焦代码数据流、表格公式与统计一致性核验。针对源数据篡改鉴定的深层取证模块（如 OpenXML 编辑溯源、仪器量化步长核查与跨工作簿尾数比对）为避免被针对性规避，在独立闭源库中维护。如需生物医药投资尽调（Biotech Due Diligence）、机构或律所独立复核、课题组投前私密核查或出版商流水线对接，请参阅 [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md) 或直接发信至 `takuru1048596@gmail.com`。
 
 ### v1.1.0 更新速览（[查看完整更新历程](CHANGELOG.md)）
 - 新增 `.xlsx` 底层公式与缓存值核验（`CORE-STAT-006`），无需额外依赖即可检查公式计算结果是否与显示数值矛盾，并识别拖拽错列或汇总区间漏行。
@@ -322,10 +322,10 @@ python benchmarks/run_phys_benchmark.py
 
 ---
 
-## 开源许可与出版商对接
+## 开源许可、商业尽调与出版商合作
 
 - **宽松开源 (`Apache-2.0`)：** SciAudit 采用 **Apache License 2.0** 协议开源（见 [`LICENSE`](LICENSE)），高校课题组、企业工作站与学术出版流水线均可自由安装、评估、修改与集成，无任何传染性限制。
-- **出版商试点与 COPE 保密披露：** 如需投稿系统流水线集成、学科规则定制校准，或通过标准 COPE 渠道无条件免费获取在审加盐案例的逐行核验档案，请参阅 [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md)。
+- **生科投资尽调、技术咨询与出版商对接：** 提供保密协议（NDA）下的生物医药投融资源数据尽调、机构与律所独立取证核查、出版商投稿系统集成，以及在审加盐案例的无条件免费 COPE 核验档案；详情请参阅 [`PUBLISHER_INTEGRATION.md`](PUBLISHER_INTEGRATION.md)。
 
 ## 负责任使用声明
 
