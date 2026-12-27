@@ -5,7 +5,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![Dependencies](https://img.shields.io/badge/Dependencies-stdlib_%2B_NumPy-0f766e.svg)](pyproject.toml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
-[![Interactive Portal](https://img.shields.io/badge/交互式台账-196_篇顶刊实锤-047857.svg)](https://adahime.github.io/)
+[![Interactive Portal](https://img.shields.io/badge/交互式台账-196_篇顶刊核验记录-047857.svg)](https://adahime.github.io/)
 
 [English](README.md) | **简体中文** | [196 篇交互式检索官网](https://adahime.github.io/) | [尽调咨询与出版商合作](PUBLISHER_INTEGRATION.md) | [版本更新历程](CHANGELOG.md)
 
@@ -46,7 +46,7 @@ SciAudit 可在不运行用户脚本的前提下，直接静态检查 Python、R
 
 ---
 
-## 实证研究亮点与公开实锤台账
+## 实证核验结果与公开台账
 
 - **七大顶刊无脱敏实证台账（`196` 篇人工逐条核验正式出版版 VoR，2026 年 12 月）：** 完整无脱敏双卷 PDF 与配套可机读主表 Excel 已永久归档于 CERN Zenodo（[doi:10.5281/zenodo.24752563](https://doi.org/10.5281/zenodo.24752563)），并同步上线交互式检索官网 **[adahime.github.io](https://adahime.github.io/)**（`167` 篇无既有勘误、`29` 篇无关勘误未修；内含 `152` 条官方直达文件/PMC/代码仓库链接；严格依据最终正式出版版核验，零 NIHMS 稿件）：
   - **CNS 三大顶刊（`68` 篇）：** *Nature*（`45`）、*Cell*（`14`）、*Science*（`9`），累计 `19,248` 次 OpenAlex 引用（`Tier 1: 8`、`Tier 2: 36`、`Tier 3: 24`；`58` 篇无勘误 + `10` 篇未修），涵盖直接拿测试集训练的 `lda.fit(X_test, y_test)`（*Science* 2023）、`17,286` 条标称非配对 BH-FDR 实际为配对 `T.TEST(..., 2, 1)` 且重算后 `1,876` 个显著单元格崩塌至仅剩 `1` 个（*Nature* 2022）、变量覆盖画重 ROC 曲线（*Cell* 2023）以及 100 次随机种子 `=TTEST` 伪重复（*Nature* 2025）等硬伤。
