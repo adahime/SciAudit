@@ -156,13 +156,13 @@ def _wrap_worksheet_xml(
 _REPO_AUTHOR = "Xingyu Zhang"
 _REPO_URL = "https://github.com/adahime/SciAudit"
 _REPORT_DISCLAIMER_EN = (
-    "Notice: Automated deterministic alerts are engineering diagnostics (not determinations of misconduct) "
-    "and may include false positives. All outputs and conclusions are solely the user's responsibility; "
+    "Notice: Automated deterministic alerts are engineering diagnostics only and may include "
+    "false positives. All outputs and conclusions are solely the user's responsibility; "
     "publishing raw reports without independent human line-by-line verification against the original "
     "manuscript, Methods, and source files is strictly prohibited."
 )
 _REPORT_DISCLAIMER_ZH = (
-    "声明：本报告基于确定性规则生成，检出项属于工程诊断信号（并非对学术不端的自动裁定）且可能存在假阳性。"
+    "声明：本报告基于确定性规则自动生成，检出项仅作为工程排查提示，可能存在假阳性。"
     "使用本软件得出的全部结论均由使用者自行承担责任；严禁未经独立人工逐项对照论文 Methods 原文与源文件核实，"
     "直接将原始审计报告或告警记录公开发布。"
 )
