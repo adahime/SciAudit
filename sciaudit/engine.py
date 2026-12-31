@@ -45,7 +45,8 @@ from .types import (
     TableData,
 )
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
+CODENAME = "SciAudit"
 
 _SCIAUDIT_PKG_DIR: Path = Path(__file__).resolve().parent
 _SCIAUDIT_REPO_ROOT: Path | None = (
@@ -331,8 +332,9 @@ def _deduplicate_alerts(alerts: list[Alert]) -> list[Alert]:
     return out
 
 
-def audit_directory(
-    path: str | Path,
+def audit_targets(
+    targets: Sequence[str | Path],
+    *,
     profiles: str | Sequence[str] = "auto",
     contract: dict[str, Any] | str | Path | None = None,
     recursive: bool = True,
@@ -341,31 +343,105 @@ def audit_directory(
     mode: str = "standard",
     custom_rules: Sequence[str | Path] | None = None,
 ) -> AuditReport:
+    """Audit 1..N mixed folders, archives (`.zip`/`.tar*`), and individual files in one consolidated pass."""
+    return audit_directory(
+        targets,
+        profiles=profiles,
+        contract=contract,
+        recursive=recursive,
+        tol=tol,
+        include_tests=include_tests,
+        mode=mode,
+        custom_rules=custom_rules,
+    )
+
+
+def _audit_staged_multi_or_nested(
+    targets: Sequence[str | Path],
+    *,
+    t_start: float,
+    ignore_dirs: set[str] | None,
+    recursive: bool,
+    audit_kwargs: dict[str, Any],
+) -> AuditReport:
+    import shutil
+
+    from .core.archive_scan import remap_audit_report, stage_targets_workspace
+
+    tmp_dir, scan_root, path_remap, stage_errors, target_label = stage_targets_workspace(
+        targets,
+        ignore_dirs=ignore_dirs,
+        recursive=recursive,
+    )
+    try:
+        kw = dict(audit_kwargs)
+        kw["_already_staged"] = True
+        rep = audit_directory(scan_root, **kw)
+        rep.total_runtime_ms = (time.perf_counter() - t_start) * 1000.0
+        return remap_audit_report(
+            rep,
+            scan_root=scan_root,
+            target_label=target_label,
+            path_remap=path_remap,
+            extra_errors=stage_errors,
+        )
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def audit_directory(
+    path: str | Path | Sequence[str | Path],
+    profiles: str | Sequence[str] = "auto",
+    contract: dict[str, Any] | str | Path | None = None,
+    recursive: bool = True,
+    tol: float = 1e-10,
+    include_tests: bool = False,
+    mode: str = "standard",
+    custom_rules: Sequence[str | Path] | None = None,
+    *,
+    _already_staged: bool = False,
+) -> AuditReport:
     """Run decoupled SciAudit core primitives + active domain plugins + Methods Contract."""
     t_start = time.perf_counter()
+    forward_kwargs: dict[str, Any] = {
+        "profiles": profiles,
+        "contract": contract,
+        "recursive": recursive,
+        "tol": tol,
+        "include_tests": include_tests,
+        "mode": mode,
+        "custom_rules": custom_rules,
+    }
+    if not isinstance(path, (str, Path)):
+        seq = list(path)
+        if not seq:
+            raise ValueError("At least one audit target is required.")
+        if len(seq) > 1:
+            base_ignores = build_ignore_dir_set(include_tests=include_tests)
+            return _audit_staged_multi_or_nested(
+                seq,
+                t_start=t_start,
+                ignore_dirs=base_ignores,
+                recursive=recursive,
+                audit_kwargs=forward_kwargs,
+            )
+        path = seq[0]
+
     target = Path(path)
     if not target.exists():
         raise FileNotFoundError(f"Audit target does not exist: {target}")
 
     norm_mode = mode.strip().lower()
-    if target.is_file() and target.suffix.lower() == ".zip":
-        from .core.archive_scan import audit_zip_archive
+    from .core.archive_scan import audit_zip_archive, has_nested_archives, is_supported_archive
 
+    if target.is_file() and is_supported_archive(target):
         return audit_zip_archive(
             target,
             version=VERSION,
             mode=norm_mode,
             t_start=t_start,
             audit_dir_fn=audit_directory,
-            audit_kwargs={
-                "profiles": profiles,
-                "contract": contract,
-                "recursive": recursive,
-                "tol": tol,
-                "include_tests": include_tests,
-                "mode": mode,
-                "custom_rules": custom_rules,
-            },
+            audit_kwargs=forward_kwargs,
         )
 
     if is_sciaudit_self_target(target):
@@ -406,6 +482,14 @@ def audit_directory(
     all_files, ignored_dir_paths = discover_project_files(
         target, ignore_dirs=ignore_dirs, recursive=recursive, include_tests=include_tests
     )
+    if not _already_staged and target.is_dir() and has_nested_archives(all_files):
+        return _audit_staged_multi_or_nested(
+            [target],
+            t_start=t_start,
+            ignore_dirs=ignore_dirs,
+            recursive=recursive,
+            audit_kwargs=forward_kwargs,
+        )
 
     enabled_primitives: set[str] = set()
     group_keys: list[str] = list(DEFAULT_GROUP_KEYS)

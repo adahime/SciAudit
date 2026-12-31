@@ -452,6 +452,30 @@ class AuditReport:
         """Serialize report into OASIS SARIF 2.1.0 JSON string."""
         return json.dumps(self.to_sarif_dict(), indent=indent, ensure_ascii=False)
 
+    def to_gate_decision(self) -> dict[str, Any]:
+        """Produce a deterministic editorial / pre-submission gate verdict."""
+        det_alerts = [a for a in self.alerts if a.certainty == "DETERMINISTIC"]
+        hc_alerts = [a for a in self.alerts if a.certainty == "HIGH_CONFIDENCE"]
+        if det_alerts:
+            decision = "BLOCK_P0_DETERMINISTIC"
+        elif hc_alerts:
+            decision = "HOLD_FOR_REVIEW"
+        else:
+            decision = "PASS"
+        return {
+            "tool": self.tool,
+            "version": self.version,
+            "target": self.target,
+            "decision": decision,
+            "deterministic_p0_count": len(det_alerts),
+            "high_confidence_count": len(hc_alerts),
+            "total_alerts": len(self.alerts),
+            "files_scanned": len(self.files_scanned),
+            "runtime_ms": round(float(self.total_runtime_ms), 2),
+            "blocking_alerts": [a.to_dict() for a in det_alerts],
+            "review_alerts": [a.to_dict() for a in hc_alerts],
+        }
+
 
 def _json_safe(obj: Any) -> Any:
     """Convert NumPy scalars/arrays, Paths, and non-standard objects to JSON-safe values."""

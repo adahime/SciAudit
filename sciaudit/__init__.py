@@ -4,6 +4,7 @@ Strict zero heavy dependencies: Python standard library + NumPy only.
 """
 
 from .core.contract import load_contract, verify_contract
+from .core.dual_track_compiler import build_frozen_audit_ledger, compile_verified_dual_track_pack
 from .core.leakage import (
     audit_group_isolation_tables,
     audit_single_table_split_column,
@@ -23,6 +24,7 @@ from .core.taint_ast import scan_python_taint
 from .engine import (
     VERSION,
     audit_directory,
+    audit_targets,
     get_domain_checker,
     list_registered_domains,
     register_domain_checker,
@@ -58,6 +60,9 @@ __all__ = [
     "__version__",
     "audit_cross_table_ci_consistency",
     "audit_directory",
+    "audit_targets",
+    "build_frozen_audit_ledger",
+    "compile_verified_dual_track_pack",
     "audit_group_isolation_tables",
     "audit_single_table_split_column",
     "audit_split_leakage",

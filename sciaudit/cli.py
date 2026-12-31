@@ -17,13 +17,45 @@ from .types import SEVERITY_RANK
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sciaudit",
-        description="SciAudit: Decoupled Cross-Discipline Scientific ML Forensic Auditor (stdlib + NumPy only).",
+        description="SciAudit: Deterministic Cross-Discipline Scientific Static Verifier (stdlib + NumPy only).",
     )
     parser.add_argument("--version", action="version", version=f"sciaudit {VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    scan_p = sub.add_parser("scan", help="Run forensic audit on a directory or file.")
-    scan_p.add_argument("target", help="Target repository directory or file to audit.")
+    batch_p = sub.add_parser(
+        "batch",
+        help="One-step multi-file / folder / archive audit exporting consolidated XLSX + HTML + PDF + JSON/SARIF reports.",
+    )
+    batch_p.add_argument(
+        "targets",
+        nargs="+",
+        help="One or more folders, archives (.zip/.tar.gz), or files.",
+    )
+    batch_p.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output folder for consolidated native reports (defaults to SciAudit_Reports/<target>/).",
+    )
+    batch_p.add_argument("--lang", choices=("both", "en", "zh"), default="both")
+    batch_p.add_argument("--profiles", default="auto")
+    batch_p.add_argument(
+        "--mode", choices=("standard", "fast-gate", "strict-ci", "full"), default="standard"
+    )
+
+    scan_p = sub.add_parser(
+        "scan",
+        help="Run static verification on one or more directories, archives (.zip/.tar.gz), or files.",
+    )
+    scan_p.add_argument(
+        "target",
+        nargs="+",
+        help="Target directory, archive (.zip/.tar.gz), or file(s) to audit.",
+    )
+    scan_p.add_argument(
+        "--export-dir",
+        default=None,
+        help="Optional folder to also export consolidated native XLSX/HTML/PDF verification reports.",
+    )
     scan_p.add_argument(
         "--profiles",
         default="auto",
@@ -79,8 +111,48 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Optional custom declarative YAML rule pack(s) evaluated via sciaudit.core.rule_dsl.",
     )
 
+    exp_p = sub.add_parser(
+        "export-pack",
+        help="Compile round-trip-verified native XLSX ledger + PDF dossier (+ optional HTML report).",
+    )
+    exp_p.add_argument(
+        "target",
+        nargs="+",
+        help="Target directory, archive (.zip/.tar.gz), or file(s) to compile.",
+    )
+    exp_p.add_argument("--xlsx", required=True, help="Output path for 3-sheet .xlsx verification ledger.")
+    exp_p.add_argument("--pdf", required=True, help="Output path for .pdf verification dossier.")
+    exp_p.add_argument("--html", default=None, help="Optional output path for self-contained .html report.")
+    exp_p.add_argument("--lang", choices=("en", "zh"), default="en")
+    exp_p.add_argument("--profiles", default="auto")
+    exp_p.add_argument(
+        "--mode", choices=("standard", "fast-gate", "strict-ci", "full"), default="standard"
+    )
+    exp_p.add_argument("--export-slots", default=None, help="Optional JSON path to export slot-locked translation tokens.")
+    exp_p.add_argument("--import-slots", default=None, help="Optional JSON path to import slot-locked translations.")
+
+    pre_p = sub.add_parser(
+        "precheck",
+        help="Run deterministic editorial / pre-submission gate (returns PASS, HOLD_FOR_REVIEW, or BLOCK_P0_DETERMINISTIC).",
+    )
+    pre_p.add_argument(
+        "target",
+        nargs="+",
+        help="Target submission directory, workbook, manuscript, or archive(s).",
+    )
+    pre_p.add_argument("--profiles", default="auto")
+    pre_p.add_argument(
+        "--mode", choices=("standard", "fast-gate", "strict-ci", "full"), default="standard"
+    )
+    pre_p.add_argument("--contract", default=None)
+    pre_p.add_argument("--out", default=None, help="Optional path to write JSON gate decision report.")
+    pre_p.add_argument("--sarif", default=None, help="Optional path to write SARIF 2.1.0 report.")
+    pre_p.add_argument("--json", action="store_true", dest="emit_json")
+    pre_p.add_argument("--include-tests", action="store_true")
+    pre_p.add_argument("--no-recursive", action="store_true")
+
     prof_p = sub.add_parser("profile", help="Run only the 0.05s Repo DNA Auto-Profiler.")
-    prof_p.add_argument("target", help="Target directory to fingerprint.")
+    prof_p.add_argument("target", help="Target directory or archive to fingerprint.")
     prof_p.add_argument("--include-tests", action="store_true")
     prof_p.add_argument("--no-recursive", action="store_true")
 
@@ -283,11 +355,23 @@ def _format_text_summary(report_dict: dict) -> str:
 
 
 def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
-    """Allow shorthand `sciaudit <path> [opts]` by inserting `scan` automatically."""
+    """Allow shorthand `sciaudit <path1> [path2 ...] [opts]` by inserting `scan` automatically."""
     raw = list(sys.argv[1:] if argv is None else argv)
     if (
         raw
-        and raw[0] not in ("scan", "profile", "-h", "--help", "--version")
+        and raw[0]
+        not in (
+            "batch",
+            "scan",
+            "export-pack",
+            "precheck",
+            "profile",
+            "shell",
+            "console",
+            "-h",
+            "--help",
+            "--version",
+        )
         and not raw[0].startswith("-")
         and (
             Path(raw[0]).exists()
@@ -300,10 +384,69 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
     return raw
 
 
+def _unwrap_target_arg(raw_tgt: list[str] | str) -> list[str] | str:
+    if isinstance(raw_tgt, list):
+        return raw_tgt[0] if len(raw_tgt) == 1 else raw_tgt
+    return raw_tgt
+
+
+def _run_export_or_batch_cmd(args: argparse.Namespace) -> int:
+    if args.command == "batch":
+        from .core.tui_console import run_drop_batch_export
+
+        try:
+            run_drop_batch_export(
+                args.targets,
+                out_dir=args.out_dir,
+                lang=args.lang,
+                mode=args.mode,
+                profiles=args.profiles,
+            )
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            _safe_print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
+    from .core.dual_track_compiler import DualTrackVerificationError, compile_verified_dual_track_pack
+
+    try:
+        res = compile_verified_dual_track_pack(
+            _unwrap_target_arg(args.target),
+            out_xlsx=args.xlsx,
+            out_pdf=args.pdf,
+            profiles=args.profiles,
+            mode=args.mode,
+            lang=args.lang,
+            export_slots_path=args.export_slots,
+            import_slots_path=args.import_slots,
+            html_intermediate_path=args.html,
+        )
+    except (FileNotFoundError, ValueError, OSError, DualTrackVerificationError) as exc:
+        _safe_print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    pf = res["proof"]
+    _safe_print(
+        f"{res['engine']} | 3-Way Verified Findings={pf['findings_verified_3way']} "
+        f"(CatA={pf['category_a_verified']}, CatB={pf['category_b_verified']}, CatC={pf['category_c_verified']}) "
+        f"| SHA256={pf['ledger_sha256'][:16]}..."
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _configure_stdio()
+    norm_args = _normalize_argv(argv)
+    if not norm_args or norm_args[0] in ("shell", "console"):
+        from .core.tui_console import run_interactive_console
+
+        init_tgts = [t for t in norm_args[1:] if not t.startswith("-")] if len(norm_args) > 1 else None
+        return run_interactive_console(main, initial_targets=init_tgts)
+
     parser = _build_parser()
-    args = parser.parse_args(_normalize_argv(argv))
+    args = parser.parse_args(norm_args)
+
+    if args.command in ("batch", "export-pack"):
+        return _run_export_or_batch_cmd(args)
 
     if args.command == "profile":
         try:
@@ -318,6 +461,52 @@ def main(argv: Sequence[str] | None = None) -> int:
         _safe_print(json.dumps(det.to_dict(), indent=2, ensure_ascii=False))
         return 0
 
+    if args.command == "precheck":
+        try:
+            tgt_pre = _unwrap_target_arg(args.target)
+            report = audit_directory(
+                tgt_pre,
+                profiles=args.profiles,
+                contract=args.contract,
+                recursive=not args.no_recursive,
+                include_tests=args.include_tests,
+                mode=args.mode,
+            )
+        except (FileNotFoundError, ValueError, OSError, json.JSONDecodeError) as exc:
+            _safe_print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        gate = report.to_gate_decision()
+        gate_json = json.dumps(gate, indent=2, ensure_ascii=False)
+        if args.out:
+            out_p = Path(args.out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(gate_json, encoding="utf-8")
+        if args.sarif:
+            sarif_json = report.to_sarif(indent=2)
+            if args.sarif == "-":
+                _safe_print(sarif_json)
+            else:
+                sp = Path(args.sarif)
+                sp.parent.mkdir(parents=True, exist_ok=True)
+                sp.write_text(sarif_json, encoding="utf-8")
+        if args.sarif != "-":
+            if args.emit_json:
+                _safe_print(gate_json)
+            else:
+                _safe_print(
+                    f"SciAudit v{VERSION} Pre-Submission Gate | Target: {report.target}\n"
+                    f"Decision        : {gate['decision']}\n"
+                    f"Blocking P0     : {gate['deterministic_p0_count']} "
+                    f"(files scanned: {gate['files_scanned']}, runtime: {gate['runtime_ms']:.1f} ms)"
+                )
+                for a in gate["blocking_alerts"][:20]:
+                    _safe_print(
+                        f"  [{a['severity']}/{a['priority']}] {a['rule_id']}: {a['title']}\n"
+                        f"      at {a.get('location') or a.get('file')}\n"
+                        f"      {a['message']}"
+                    )
+        return 2 if gate["deterministic_p0_count"] > 0 else 0
+
     if args.command == "scan":
         if args.rules:
             for rp in args.rules:
@@ -326,8 +515,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     _safe_print(f"Error: custom rules file not found: {rp}", file=sys.stderr)
                     return 1
         try:
+            tgt_scan = _unwrap_target_arg(args.target)
             report = audit_directory(
-                args.target,
+                tgt_scan,
                 profiles=args.profiles,
                 contract=args.contract,
                 recursive=not args.no_recursive,
@@ -361,12 +551,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _safe_print(f"\nReport written to: {args.out}")
             if args.sarif:
                 _safe_print(f"\nSARIF 2.1.0 report written to: {args.sarif}")
+            if args.export_dir:
+                from .core.tui_console import run_drop_batch_export
+
+                run_drop_batch_export(
+                    args.target,
+                    out_dir=args.export_dir,
+                    mode=args.mode,
+                    profiles=args.profiles,
+                )
 
         is_self_guard = report.active_profiles == ["self_guard"]
         if not is_self_guard:
             if len(report.files_scanned) == 0:
                 return 1
-            if report.parse_errors and (Path(args.target).is_file() or len(report.parse_errors) >= len(report.files_scanned)):
+            is_single_file = isinstance(tgt_scan, str) and Path(tgt_scan).is_file()
+            if report.parse_errors and (
+                is_single_file or len(report.parse_errors) >= len(report.files_scanned)
+            ):
                 return 1
 
         if args.fail_on and report.alerts:

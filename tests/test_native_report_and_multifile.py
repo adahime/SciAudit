@@ -1,0 +1,206 @@
+"""Unit tests for native report compilation, multi-file staging, TUI console, and stacked-sheet topology."""
+
+from __future__ import annotations
+
+import io
+import tarfile
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+from sciaudit import (
+    VERSION,
+    audit_targets,
+    compile_verified_dual_track_pack,
+    write_xlsx,
+)
+from sciaudit.cli import main as cli_main
+from sciaudit.core.tui_console import (
+    complete_line_candidates,
+    format_retro_banner,
+    run_drop_batch_export,
+    run_interactive_console,
+    strip_dragged_quotes,
+)
+
+
+class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
+    def test_column_footprint_closure_splits_narrow_above_wide_stacked_sheets(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            wb_path = Path(td) / "stacked_panels.xlsx"
+            rows = [
+                ["Tukey Multiple Comparisons", "p value", None, None, None, None],
+                ["Ctrl vs Cohort_A", 0.0012, None, None, None, None],
+                ["Ctrl vs Cohort_B", 0.4821, None, None, None, None],
+                [None, None, None, None, None, None],
+                ["Duration of investigations", "Phase_I", None, "Phase_II", None, None],
+                [None, "Strain_Alpha", "Strain_Beta", "Strain_Alpha", "Strain_Beta", "Strain_Gamma"],
+                [None, 1.24102, 0.73456, 3.43823, 0.78970, 3.96113],
+                [None, 0.80024, 0.84180, 2.94792, 1.47512, 1.63814],
+            ]
+            write_xlsx(wb_path, {"Fig_Panel": rows})
+            rep = audit_targets([wb_path])
+            self.assertEqual(len(rep.alerts), 0, f"Expected 0 false positives, got: {rep.alerts}")
+
+            bad_wb = Path(td) / "stacked_bad_p.xlsx"
+            bad_rows = [list(r) for r in rows]
+            bad_rows[2][1] = 1.35
+            write_xlsx(bad_wb, {"Fig_Panel": bad_rows})
+            rep_bad = audit_targets([bad_wb])
+            self.assertTrue(any(a.rule_id == "STAT-006" for a in rep_bad.alerts))
+
+    def test_multifile_drag_and_drop_cross_modal_and_targz_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ms_xml = root / "manuscript.xml"
+            ms_xml.write_text(
+                "<article><body>"
+                "<sec><title>Methods</title>"
+                "<p>Data were split at the patient level and features were standardized within each training fold.</p>"
+                "</sec>"
+                "<sec><title>Results</title>"
+                "<p>Primary comparison yielded t(24) = 0.50, p = 0.0012.</p>"
+                "</sec>"
+                "</body></article>",
+                encoding="utf-8",
+            )
+            script_py = root / "train_pipeline.py"
+            script_py.write_text(
+                "\n".join(
+                    [
+                        "import numpy as np",
+                        "from sklearn.preprocessing import StandardScaler",
+                        "from sklearn.model_selection import train_test_split",
+                        "X = np.random.randn(100, 5)",
+                        "y = np.random.randint(0, 2, 100)",
+                        "X_scaled = StandardScaler().fit_transform(X)",
+                        "X_tr, X_te, y_tr, y_te = train_test_split(X_scaled, y, test_size=0.2)",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main([str(ms_xml), str(script_py), "--fail-on", "CRITICAL"])
+            self.assertEqual(rc, 2)
+            out_txt = buf.getvalue()
+            self.assertIn("DOC-STAT-006", out_txt)
+            self.assertIn("CORE-TAINT-001", out_txt)
+            self.assertIn("CONTRACT-VIOLATION", out_txt)
+
+            tgz_path = root / "bundle.tar.gz"
+            with tarfile.open(tgz_path, "w:gz") as tf:
+                tf.add(ms_xml, arcname="manuscript.xml")
+                tf.add(script_py, arcname="train_pipeline.py")
+            rep_tgz = audit_targets([tgz_path])
+            rids = {a.rule_id for a in rep_tgz.alerts}
+            self.assertIn("DOC-STAT-006", rids)
+            self.assertIn("CORE-TAINT-001", rids)
+
+    def test_native_dual_track_reports_en_zh_and_clean_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            gene_tbl = root / "gene_table.xlsx"
+            write_xlsx(
+                gene_tbl,
+                {
+                    "MARCH1": [
+                        ["gene_symbol", "hr", "ci_low", "ci_high", "p_value"],
+                        ["MARCH1", 2.40, 1.10, 1.90, 0.012],
+                        ["SEPT2", 1.25, 0.95, 1.60, 0.180],
+                    ]
+                },
+            )
+            doc_xml = root / "study.xml"
+            doc_xml.write_text(
+                "<article><body><p>Group test gave t(30) = 0.60, p = 0.0020.</p></body></article>",
+                encoding="utf-8",
+            )
+
+            for lg in ("en", "zh"):
+                out_x = root / f"ledger_{lg}.xlsx"
+                out_p = root / f"dossier_{lg}.pdf"
+                out_h = root / f"report_{lg}.html"
+                res = compile_verified_dual_track_pack(
+                    [gene_tbl, doc_xml],
+                    out_xlsx=out_x,
+                    out_pdf=out_p,
+                    html_intermediate_path=out_h,
+                    lang=lg,
+                )
+                self.assertTrue(res["proof"]["roundtrip_verified"])
+                self.assertGreaterEqual(res["proof"]["findings_verified_3way"], 2)
+                self.assertTrue(out_x.is_file() and out_x.stat().st_size > 1000)
+                self.assertTrue(out_p.is_file() and out_p.stat().st_size > 500)
+                self.assertTrue(out_h.is_file())
+                self.assertIn("MARCH1", out_h.read_text(encoding="utf-8"))
+
+            clean_csv = root / "clean.csv"
+            clean_csv.write_text(
+                "metric,estimate,ci_low,ci_high\nAUC,0.85,0.80,0.90\n",
+                encoding="utf-8",
+            )
+            res_clean = compile_verified_dual_track_pack(
+                clean_csv,
+                out_xlsx=root / "clean.xlsx",
+                out_pdf=root / "clean.pdf",
+                html_intermediate_path=root / "clean.html",
+                lang="zh",
+            )
+            self.assertTrue(res_clean["proof"]["roundtrip_verified"])
+            self.assertEqual(res_clean["proof"]["findings_verified_3way"], 0)
+
+    def test_tui_console_banner_tab_completion_and_drop_batch_export(self) -> None:
+        banner = format_retro_banner(use_utf8=True, use_ansi=False)
+        self.assertIn(f"SciAudit v{VERSION}", banner)
+        self.assertIn("export-pack", banner)
+
+        pref, cands = complete_line_candidates("ex")
+        self.assertEqual(pref, "")
+        self.assertIn("export-pack", cands)
+        self.assertEqual(
+            strip_dragged_quotes('"D:\\Paper\\Table1.xlsx"'),
+            "D:\\Paper\\Table1.xlsx",
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            f1 = root / "doc.xml"
+            f1.write_text(
+                "<article><body><p>Test t(20) = 0.40, p = 0.0005.</p></body></article>",
+                encoding="utf-8",
+            )
+            f2 = root / "table.csv"
+            f2.write_text(
+                "metric,estimate,ci_low,ci_high\nHR,2.50,1.10,1.80\n",
+                encoding="utf-8",
+            )
+            out_dir = root / "exports"
+
+            buf = io.StringIO()
+            batch_res = run_drop_batch_export([f1, f2], out_dir=out_dir, out_stream=buf)
+            for key in (
+                "ledger_xlsx_en",
+                "ledger_xlsx_zh",
+                "report_html_en",
+                "report_html_zh",
+                "dossier_pdf_en",
+                "dossier_pdf_zh",
+                "scan_json",
+                "scan_sarif",
+            ):
+                p = Path(batch_res["files"][key])
+                self.assertTrue(p.is_file() and p.stat().st_size > 0, f"Missing {key}: {p}")
+
+            repl_in = io.StringIO(f'"{f1}" "{f2}"\nexit\n')
+            repl_out = io.StringIO()
+            rc = run_interactive_console(cli_main, in_stream=repl_in, out_stream=repl_out)
+            self.assertEqual(rc, 0)
+            self.assertIn("CONSOLIDATED NATIVE REPORTS EXPORTED", repl_out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

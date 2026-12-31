@@ -7,3 +7,4 @@ build/
 .venv/
 venv/
 benchmarks/*_benchmark_results.json
+SciAudit_Reports/

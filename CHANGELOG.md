@@ -1,5 +1,12 @@
 # Changelog / 版本更新历程
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- Native verification report compiler (`sciaudit.core.dual_track_compiler`, `dual_track_renderers`, `translation_vault`) generating 3-way round-trip-verified `.xlsx` ledgers, self-contained `.html` reports, and pure-stdlib `.pdf` dossiers in English and slot-locked Chinese (`sciaudit batch` / `sciaudit export-pack` / `sciaudit scan --export-dir`).
+- Multi-file, multi-folder, and nested `.zip`/`.tar.gz` workspace staging (`audit_targets`, `nargs="+"` CLI targets) plus interactive drag-and-drop TUI console (`sciaudit shell`, `SciAudit_Console.bat`, `SciAudit_Console.command`) and `sciaudit precheck` gate decisions.
+- Column-footprint closure invariant in `_split_stacked_blocks` (`sciaudit/io_utils.py`) to separate narrow stacked sub-tables from wider multi-column panels without keyword coupling.
+
 ## v1.1.0 (2026-12-02)
 
 Changes since v1.0.1:

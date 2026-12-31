@@ -445,11 +445,11 @@ def profile_directory(
     """
     t0 = time.perf_counter()
     root_path = Path(root)
-    if root_path.is_file() and root_path.suffix.lower() == ".zip":
+    from .core.archive_scan import _remap_path, extract_zip_to_temp, is_supported_archive
+
+    if root_path.is_file() and is_supported_archive(root_path):
         import shutil
         import zipfile
-
-        from .core.archive_scan import _remap_path, extract_zip_to_temp
 
         try:
             tmp_dir, scan_root = extract_zip_to_temp(root_path)

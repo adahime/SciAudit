@@ -25,7 +25,7 @@ from sciaudit.core.rule_dsl import load_rule_file
 
 class TestV1NextGenArchitecture(unittest.TestCase):
     def test_version_is_v1_alpha(self) -> None:
-        self.assertTrue(sciaudit.VERSION.startswith(("1.0.", "1.1.")))
+        self.assertTrue(sciaudit.VERSION.startswith(("1.0.", "1.1.", "1.2.")))
 
     def test_modular_domain_files_under_2000_loc_and_zero_heavy_deps(self) -> None:
         pkg_root = Path(sciaudit.__file__).resolve().parent

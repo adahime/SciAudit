@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use SciAudit or its verified audit registers in your research, please cite it using the metadata below."
 type: software
 title: "SciAudit: Deterministic Offline Static Analyzer for Scientific Manuscripts, Spreadsheets, and Code"
-version: "1.1.0"
+version: "1.2.0"
 doi: "10.5281/zenodo.24752563"
 date-released: 2026-12-05
 url: "https://adahime.github.io/"

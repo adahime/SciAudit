@@ -804,6 +804,63 @@ def _split_stacked_blocks(
                 if _is_header_like_row(typed_rows[k]):
                     starts_new_block = True
                     break
+        if not starts_new_block and gap >= 2:
+            prev_cols = {
+                c_idx
+                for r in typed_rows[curr_start:i]
+                for c_idx, cell in enumerate(r)
+                if cell is not None and str(cell).strip() != ""
+            }
+            for k in range(i, min(n - 1, i + 3)):
+                if not _is_pure_string_header_row(typed_rows[k]):
+                    if (
+                        k > i
+                        and not _is_pure_string_header_row(typed_rows[i])
+                        and not _is_banner_row(typed_rows[i])
+                    ):
+                        break
+                    continue
+                hdr_cols = {
+                    c_idx
+                    for c_idx, cell in enumerate(typed_rows[k])
+                    if cell is not None and str(cell).strip() != ""
+                }
+                next_num_cols = {
+                    c_idx
+                    for c_idx, cell in enumerate(typed_rows[k + 1])
+                    if isinstance(cell, (int, float)) and not isinstance(cell, bool)
+                }
+                if len(next_num_cols) >= 2 and not (
+                    hdr_cols <= prev_cols and next_num_cols <= prev_cols
+                ):
+                    starts_new_block = True
+                    break
+        if not starts_new_block and gap >= 2:
+            prev_cols = {
+                c_idx
+                for r in typed_rows[curr_start:i]
+                for c_idx, cell in enumerate(r)
+                if cell is not None and str(cell).strip() != ""
+            }
+            for k in range(i, min(n - 1, i + 3)):
+                if not _is_pure_string_header_row(typed_rows[k]):
+                    if k > i and not _is_pure_string_header_row(typed_rows[i]) and not _is_banner_row(typed_rows[i]):
+                        break
+                    continue
+                hdr_cols = {
+                    c_idx
+                    for c_idx, cell in enumerate(typed_rows[k])
+                    if cell is not None and str(cell).strip() != ""
+                }
+                next_row = typed_rows[k + 1]
+                next_num_cols = {
+                    c_idx
+                    for c_idx, cell in enumerate(next_row)
+                    if isinstance(cell, (int, float)) and not isinstance(cell, bool)
+                }
+                if len(next_num_cols) >= 2 and not (hdr_cols <= prev_cols and next_num_cols <= prev_cols):
+                    starts_new_block = True
+                    break
         if starts_new_block:
             split_indices.append(i)
             curr_start = i
