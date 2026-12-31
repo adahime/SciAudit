@@ -849,24 +849,83 @@ def _unescape_pdf_literal(s: str) -> str:
 
 def _extract_pdf_text_stdlib_objects(raw: bytes) -> str:
     """Pure-stdlib PDF text extractor supporting Chromium `/ToUnicode` CMaps, Type0 UTF-16BE, Symbol & WinAnsi."""
+    # Parse indirect objects while respecting stream `/Length` so binary bytes (including trailing 0x0D) never corrupt slicing.
     obj_bodies: dict[int, bytes] = {}
-    for m in re.finditer(rb"(\d+)\s+\d+\s+obj\b(.*?)endobj", raw, re.DOTALL):
-        obj_bodies[int(m.group(1))] = m.group(2)
+    obj_hdr_re = re.compile(rb"(?:^|[\r\n])(\d+)\s+\d+\s+obj\b")
+    tok_end_or_stream_re = re.compile(rb"\bendobj\b|\bstream(?:\r\n|\n)")
+    pos = 0
+    raw_len = len(raw)
+    while pos < raw_len:
+        m_obj = obj_hdr_re.search(raw, pos)
+        if not m_obj:
+            break
+        oid = int(m_obj.group(1))
+        body_start = m_obj.end()
+        m_tok = tok_end_or_stream_re.search(raw, body_start)
+        if not m_tok:
+            break
+        if m_tok.group(0) == b"endobj":
+            obj_bodies[oid] = raw[body_start : m_tok.start()]
+            pos = m_tok.end()
+            continue
+        # `stream` appeared before `endobj`: jump past direct `/Length N` payload if present before locating `endobj`
+        dict_head = raw[body_start : m_tok.start()]
+        s_data_start = m_tok.end()
+        m_len = re.search(rb"/Length\s+(\d+)(?!\s+\d+\s+R)", dict_head)
+        search_from = min(raw_len, s_data_start + int(m_len.group(1))) if m_len else s_data_start
+        m_end_after = re.search(rb"\bendobj\b", raw[search_from:])
+        if not m_end_after:
+            break
+        body_end = search_from + m_end_after.start()
+        obj_bodies[oid] = raw[body_start:body_end]
+        pos = search_from + m_end_after.end()
     if not obj_bodies:
         return ""
 
     def _decompress_stream(body: bytes) -> bytes | None:
-        sm = re.search(rb"stream\r?\n(.*?)\r?\nendstream", body, re.DOTALL)
-        if not sm:
+        m_s = re.search(rb"\bstream(?:\r\n|\n)", body)
+        if not m_s:
             return None
-        header = body[: sm.start()]
-        data = sm.group(1)
-        if b"/FlateDecode" in header:
+        header = body[: m_s.start()]
+        data_start = m_s.end()
+        candidates: list[bytes] = []
+
+        # 1. Prefer exact `/Length N` (direct or indirect object reference) so trailing 0x0D bytes are never stripped!
+        exact_len: int | None = None
+        m_len_ind = re.search(rb"/Length\s+(\d+)\s+\d+\s+R", header)
+        if m_len_ind:
+            len_oid = int(m_len_ind.group(1))
+            if len_oid in obj_bodies:
+                m_int = re.search(rb"(\d+)", obj_bodies[len_oid])
+                if m_int:
+                    exact_len = int(m_int.group(1))
+        else:
+            m_len_dir = re.search(rb"/Length\s+(\d+)", header)
+            if m_len_dir:
+                exact_len = int(m_len_dir.group(1))
+        if exact_len is not None and 0 <= exact_len <= len(body) - data_start:
+            candidates.append(body[data_start : data_start + exact_len])
+
+        # 2. Fallback: slice up to the LAST `endstream`, trying exact `\nendstream` BEFORE `\r\nendstream`
+        end_idx = body.rfind(b"endstream")
+        if end_idx > data_start:
+            raw_slice = body[data_start:end_idx]
+            if raw_slice.endswith(b"\n"):
+                candidates.append(raw_slice[:-1])
+                if raw_slice.endswith(b"\r\n"):
+                    candidates.append(raw_slice[:-2])
+            else:
+                candidates.append(raw_slice)
+
+        is_flate = b"/FlateDecode" in header
+        for cand in candidates:
+            if not is_flate:
+                return cand
             try:
-                return zlib.decompress(data)
+                return zlib.decompress(cand)
             except Exception:
-                return None
-        return data
+                continue
+        return None
 
     # Build font object descriptors: oid -> ("cmap", dict) | ("utf16be", None) | ("symbol", None) | ("winansi", None)
     font_specs: dict[int, tuple[str, dict[bytes, str] | None]] = {}
@@ -949,31 +1008,35 @@ def _extract_pdf_text_stdlib_objects(raw: bytes) -> str:
         r"|<([0-9A-Fa-f]+)>\s*Tj"
         r"|\(((?:\\.|[^\\()])*)\)\s*Tj"
         r"|\[([^\]]*)\]\s*TJ"
+        r"|(?<=[\r\n])\s*(?:ET|1\s+0\s+0\s+1\s+[0-9.+-]+\s+[0-9.+-]+\s+Tm)\b"
     )
 
     def _decode_content_stream(dec_b: bytes, fmap: dict[str, tuple[str, dict[bytes, str] | None]]) -> list[str]:
         dec = dec_b.decode("latin-1", "ignore")
         cur_font = ""
         out: list[str] = []
-        for bt_blk in re.findall(r"\bBT\b(.*?)\bET\b", dec, re.DOTALL):
-            parts: list[str] = []
-            for m in token_re.finditer(bt_blk):
-                if m.group(1):
-                    cur_font = m.group(1)
-                elif m.group(2) is not None:
-                    spec = fmap.get(cur_font) or global_fmap.get(cur_font)
-                    parts.append(_decode_hex_token(m.group(2), spec))
-                elif m.group(3) is not None:
-                    parts.append(_unescape_pdf_literal(m.group(3)))
-                elif m.group(4) is not None:
-                    spec = fmap.get(cur_font) or global_fmap.get(cur_font)
-                    for sub in re.finditer(r"<([0-9A-Fa-f]+)>|\(((?:\\.|[^\\()])*)\)", m.group(4)):
-                        if sub.group(1) is not None:
-                            parts.append(_decode_hex_token(sub.group(1), spec))
-                        elif sub.group(2) is not None:
-                            parts.append(_unescape_pdf_literal(sub.group(2)))
-            if parts:
-                out.append("".join(parts))
+        parts: list[str] = []
+        for m in token_re.finditer(dec):
+            if m.group(1):
+                cur_font = m.group(1)
+            elif m.group(2) is not None:
+                spec = fmap.get(cur_font) or global_fmap.get(cur_font)
+                parts.append(_decode_hex_token(m.group(2), spec))
+            elif m.group(3) is not None:
+                parts.append(_unescape_pdf_literal(m.group(3)))
+            elif m.group(4) is not None:
+                spec = fmap.get(cur_font) or global_fmap.get(cur_font)
+                for sub in re.finditer(r"<([0-9A-Fa-f]+)>|\(((?:\\.|[^\\()])*)\)", m.group(4)):
+                    if sub.group(1) is not None:
+                        parts.append(_decode_hex_token(sub.group(1), spec))
+                    elif sub.group(2) is not None:
+                        parts.append(_unescape_pdf_literal(sub.group(2)))
+            else:
+                if parts:
+                    out.append("".join(parts))
+                    parts = []
+        if parts:
+            out.append("".join(parts))
         return out
 
     # Walk /Page objects in object order with per-page font resolution

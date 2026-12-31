@@ -286,6 +286,25 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertIn("源A123", extracted)
             self.assertNotIn("\ufffd", extracted)
 
+            # 3b. Trailing 0x0D (\r) byte in a FlateDecode zlib checksum + literal "ET" inside PDF text must never truncate!
+            pad_txt = b"BT\n/F1 9 Tf (Smith ET al. CASE-01) Tj\nET\n"
+            comp_0d = b""
+            for pad_n in range(512):
+                cand = zlib.compress(pad_txt + (b"A" * pad_n))
+                if cand.endswith(b"\r"):
+                    comp_0d = cand
+                    break
+            self.assertTrue(comp_0d.endswith(b"\r"), "Failed to craft trailing-0x0D zlib stream")
+            pdf_0d = (
+                b"%PDF-1.4\n"
+                b"1 0 obj\n<< /Type /Page /Resources << /Font << /F1 2 0 R >> >> /Contents 3 0 R >>\nendobj\n"
+                b"2 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n"
+                b"3 0 obj\n<< /Length " + str(len(comp_0d)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+                + comp_0d + b"\nendstream\nendobj\n%%EOF\n"
+            )
+            extracted_0d = _extract_pdf_text_stdlib_objects(pdf_0d)
+            self.assertIn("Smith ET al. CASE-01", extracted_0d)
+
             # 4. If Edge/Chrome is present locally, verify real Chromium HTML-to-PDF round-trip with pypdf disabled
             if _find_headless_chromium_binary():
                 hp_en = root / "apa_en.html"

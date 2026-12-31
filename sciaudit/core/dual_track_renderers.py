@@ -946,7 +946,7 @@ def write_minimal_deterministic_pdf(ledger: Any, out_pdf: Path, *, lang: str = "
                 for wm in wrapped_m:
                     lines.append(("card_mono", wm))
             continue
-        max_c = 84 if style_tag == "banner_title" else 92
+        max_c = 84 if style_tag == "banner_title" else (112 if style_tag == "banner_sub" else 92)
         wrapped = _wrap_pdf_display_line(rl, max_cols=max_c, cont_indent="    ")
         for w_idx, w_ln in enumerate(wrapped):
             eff_tag = f"{style_tag}_cont" if (w_idx > 0 and style_tag.startswith("card_hdr")) else style_tag
