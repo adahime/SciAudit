@@ -84,8 +84,12 @@ _EXPLICIT_HI_SUFFIX_RE = re.compile(
 _NON_CI_BOUND_COL_RE = re.compile(
     r"(?:^|[_\s\-])(?:lower|upper)[\s_\-]+(?:respiratory|body|plane|panel|left|right|"
     r"jaw|limb|lobe|lip|incisor|arch|tooth|teeth|layer|rhombic|cutoff|threshold|"
-    r"location|site|region|extremity|gi|tract|error|pretilt|xtilt|ytilt|tilt|face|delta)(?:$|[_\s\-])|"
+    r"location|site|region|extremity|gi|tract|error|pretilt|xtilt|ytilt|tilt|face|delta|whiskers?)(?:$|[_\s\-])|"
     r"(?:^|[_\s\-])(?:location|count|site|region|panel|plane|body)[\s_\-]+(?:lower|upper)(?:$|[_\s\-])",
+    re.IGNORECASE,
+)
+_PRISM_DF_ROW_LABEL_RE = re.compile(
+    r"\(\s*dfn\s*,\s*dfd\s*\)|^\s*(?:f\*?|w)\s*\(\s*df",
     re.IGNORECASE,
 )
 _EXPLICIT_CI_COL_TOKEN_RE = re.compile(
@@ -1038,6 +1042,13 @@ def extract_ci_records(table: TableData) -> list[CIRecord]:
             if not s:
                 continue
             if not has_explicit_ci_hdr and (_EURO_PCT_COUNT_RE.match(s) or _THOUSANDS_COUNT_PAREN_RE.search(s)):
+                continue
+            if (
+                not has_explicit_ci_hdr
+                and j > 0
+                and isinstance(row[j - 1], str)
+                and _PRISM_DF_ROW_LABEL_RE.search(row[j - 1])
+            ):
                 continue
             m_ci = _INLINE_CI_RE.match(s)
             if m_ci:

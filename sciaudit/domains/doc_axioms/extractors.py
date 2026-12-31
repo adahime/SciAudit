@@ -55,6 +55,9 @@ class TextSegment:
     row_stub: str = ""
 
 
+_UNICODE_SUP_TRANS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
+
+
 def normalize_medical_typography(text: str) -> str:
     """Normalize publisher typography without corrupting range separators or signs."""
     if not text:
@@ -63,7 +66,13 @@ def normalize_medical_typography(text: str) -> str:
     s = re.sub(r"(?<=\d)[·⋅‧∙](?=\d)", ".", text)
     # 2. Thin / figure / non-breaking spaces used as thousand separators (`14\u2009200` -> `14,200`)
     s = re.sub(r"(?<=\d)[\u00a0\u2000-\u200b\u202f](?=\d{3}(?!\d))", ",", s)
-    # 3. Fold flattened plain-text scientific notation (`2.7 × 10-7`, `2x10-16`, `3.4 × 10^-5` -> `2.7e-7`)
+    # 3a. Fold Unicode superscript scientific notation (`1.23 × 10⁻⁵`, `8.35 × 10⁻²¹` -> `1.23e-5`)
+    s = re.sub(
+        r"(?P<mant>\d+(?:\.\d+)?)\s*[×xX·⋅∗]\s*10(?P<exp>[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3})(?![⁰¹²³⁴⁵⁶⁷⁸⁹])",
+        lambda m: m.group("mant") + "e" + m.group("exp").translate(_UNICODE_SUP_TRANS),
+        s,
+    )
+    # 3b. Fold flattened plain-text scientific notation (`2.7 × 10-7`, `2x10-16`, `3.4 × 10^-5` -> `2.7e-7`)
     s = re.sub(
         r"(?P<mant>\d+\.\d+|[1-9]\d*)\s*[×xX·⋅∗]\s*10\s*(?:\^\s*)?(?P<exp>[+\-\u2212\u2013\u2014]\d{1,3})\b",
         lambda m: m.group("mant") + "e" + m.group("exp").translate({0x2212: 45, 0x2013: 45, 0x2014: 45}),

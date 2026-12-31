@@ -424,6 +424,40 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertEqual(len(c3_recs), 1)
             self.assertIn("置信区间宽度", c3_recs[0].mechanical_definition)
 
+            # 5. Unicode superscript scientific notation (`1.23 × 10⁻⁵`), GraphPad Prism `F (DFn, DFd)`, and boxplot whiskers
+            sup_xml = root / "unicode_sup_sci.xml"
+            sup_xml.write_text(
+                "<article><body>"
+                "<p>Valid chi-square test gave χ²(1) = 19.12, p = 1.23 × 10⁻⁵ and χ²(1) = 87.52, p = 8.35 × 10⁻²¹.</p>"
+                "<p>False significant test t(20) = 0.50, p = 1.23 × 10⁻⁵ must still fire P0.</p>"
+                "</body></article>",
+                encoding="utf-8",
+            )
+            rep_sup = audit_targets([sup_xml])
+            d006_sup = [a for a in rep_sup.alerts if a.rule_id == "DOC-STAT-006"]
+            self.assertEqual(len(d006_sup), 1)
+            self.assertEqual(d006_sup[0].priority, "P0")
+            self.assertIn("0.50", d006_sup[0].message)
+
+            prism_whisker_wb = root / "prism_and_boxplot.xlsx"
+            write_xlsx(
+                prism_whisker_wb,
+                {
+                    "PrismANOVA": [
+                        ["ANOVA summary", "Value"],
+                        ["F (DFn, DFd)", "2.241 (3, 163)"],
+                        ["F* (DFn, DFd)", "51.18 (3.000, 13.76)"],
+                    ],
+                    "BoxplotStats": [
+                        ["Group", "Lower_whisker", "Q1", "Median", "Q3", "Upper_whisker"],
+                        ["1 kb", 0, 0, 0, 0, 0],
+                        ["5 kb", 0, 0, 0, 1, 2],
+                    ],
+                },
+            )
+            rep_pw = audit_targets([prism_whisker_wb])
+            self.assertEqual(rep_pw.alerts, [], f"Expected 0 alerts on Prism/boxplot, got: {rep_pw.alerts}")
+
 
 if __name__ == "__main__":
     unittest.main()
