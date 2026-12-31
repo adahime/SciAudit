@@ -83,16 +83,16 @@ _MECHANICAL_DEFINITIONS: dict[str, str] = {
         "statistical estimate."
     ),
     "CORE-STAT-003": (
-        "Reported probability, p-value, FDR, or bounded classification metric lies outside its "
-        "mathematically valid domain."
+        "Confidence interval widths reported for the same estimate across separate tables "
+        "disagree markedly (e.g., bootstrap shrinkage by sqrt(B))."
     ),
     "CORE-STAT-004": (
-        "Reported probability, p-value, FDR, or bounded classification metric lies outside its "
-        "mathematically valid domain."
+        "Reported standard deviation or dispersion collapses to floating-point machine "
+        "epsilon on a non-constant metric."
     ),
     "CORE-STAT-005": (
-        "Confidence interval defects on the same worksheet: point estimates lie outside their "
-        "reported intervals, upper bounds fall below lower bounds, or intervals collapse to zero width."
+        "Reported p-value contradicts the stated sample size, effect size, or nested-model "
+        "statistical bounds."
     ),
     "STAT-006": (
         "Reported probability, p-value, FDR, or bounded classification metric lies outside its "

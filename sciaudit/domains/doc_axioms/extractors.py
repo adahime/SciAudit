@@ -195,10 +195,20 @@ def _expand_xml_rows_grid(rows: list[ET.Element]) -> list[list[str]]:
     return grid
 
 
+def _strip_xml_peer_review_subarticles(root: ET.Element) -> None:
+    """Remove appended JATS `<sub-article>` / `<response>` peer-review records before scanning the published article."""
+    for parent in list(root.iter()):
+        for child in list(parent):
+            local = child.tag.split("}")[-1].lower()
+            if local in ("sub-article", "response"):
+                parent.remove(child)
+
+
 def extract_xml_segments(path: Path) -> list[TextSegment]:
     segments: list[TextSegment] = []
     raw_txt = path.read_text(encoding="utf-8", errors="replace")
     root = ET.fromstring(raw_txt)
+    _strip_xml_peer_review_subarticles(root)
     _strip_xml_superscripts(root)
 
     # Track `<p>` nodes inside `<table-wrap>` cells/captions so cell numbers are not double-scanned without headers

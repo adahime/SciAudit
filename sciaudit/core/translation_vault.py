@@ -61,6 +61,18 @@ _BUILTIN_ZH_SKELETON_MAP: tuple[tuple[str, str], ...] = (
         "连续统计估计量的报告置信区间宽度为零（区间上界等于下界）。",
     ),
     (
+        "Confidence interval widths reported for the same estimate across separate tables disagree markedly (e.g., bootstrap shrinkage by sqrt(B)).",
+        "同一估计量在不同工作表中报告的置信区间宽度存在显著矛盾（如自助法标准误误除 sqrt(B) 导致的区间异常缩窄）。",
+    ),
+    (
+        "Reported standard deviation or dispersion collapses to floating-point machine epsilon on a non-constant metric.",
+        "非恒定指标的报告标准差或离散度坍缩至浮点机器精度量级。",
+    ),
+    (
+        "Reported p-value contradicts the stated sample size, effect size, or nested-model statistical bounds.",
+        "报告的 P 值与所列样本量、效应量或嵌套模型统计界限相矛盾。",
+    ),
+    (
         "Reported probability, p-value, FDR, or bounded classification metric lies outside its mathematically valid domain.",
         "报告的概率值、P 值、FDR 或有界评估指标超出其数学定义域范围。",
     ),

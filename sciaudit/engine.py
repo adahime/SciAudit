@@ -366,7 +366,7 @@ def _audit_staged_multi_or_nested(
 ) -> AuditReport:
     import shutil
 
-    from .core.archive_scan import remap_audit_report, stage_targets_workspace
+    from .core.archive_scan import is_supported_archive, remap_audit_report, stage_targets_workspace
 
     tmp_dir, scan_root, path_remap, stage_errors, target_label = stage_targets_workspace(
         targets,
@@ -376,6 +376,10 @@ def _audit_staged_multi_or_nested(
     try:
         kw = dict(audit_kwargs)
         kw["_already_staged"] = True
+        n_container_targets = sum(
+            1 for t in targets if Path(t).is_dir() or is_supported_archive(t)
+        )
+        kw["_isolate_cross_table_slots"] = len(targets) > 1 and n_container_targets >= 2
         rep = audit_directory(scan_root, **kw)
         rep.total_runtime_ms = (time.perf_counter() - t_start) * 1000.0
         return remap_audit_report(
@@ -400,6 +404,7 @@ def audit_directory(
     custom_rules: Sequence[str | Path] | None = None,
     *,
     _already_staged: bool = False,
+    _isolate_cross_table_slots: bool = False,
 ) -> AuditReport:
     """Run decoupled SciAudit core primitives + active domain plugins + Methods Contract."""
     t_start = time.perf_counter()
@@ -679,17 +684,35 @@ def audit_directory(
                     }
                 )
         if len(all_tables) >= 2:
-            try:
-                c_alerts, _ = audit_cross_table_ci_consistency(all_tables)
-                core_alerts.extend(c_alerts)
-            except Exception as exc:
-                parse_errors.append(
-                    {
-                        "file": str(target),
-                        "stage": "audit_cross_table_ci_consistency",
-                        "error": f"{type(exc).__name__}: {exc}",
-                    }
-                )
+            table_groups: list[list[TableData]]
+            if _isolate_cross_table_slots and target.is_dir():
+                by_slot: dict[str, list[TableData]] = {}
+                root_res = target.resolve()
+                for tbl in all_tables:
+                    slot_key = "__root__"
+                    if tbl.source_file:
+                        try:
+                            rel_parts = Path(tbl.source_file).resolve().relative_to(root_res).parts
+                            if rel_parts:
+                                slot_key = rel_parts[0]
+                        except Exception:
+                            pass
+                    by_slot.setdefault(slot_key, []).append(tbl)
+                table_groups = [grp for grp in by_slot.values() if len(grp) >= 2]
+            else:
+                table_groups = [all_tables]
+            for grp in table_groups:
+                try:
+                    c_alerts, _ = audit_cross_table_ci_consistency(grp)
+                    core_alerts.extend(c_alerts)
+                except Exception as exc:
+                    parse_errors.append(
+                        {
+                            "file": str(target),
+                            "stage": "audit_cross_table_ci_consistency",
+                            "error": f"{type(exc).__name__}: {exc}",
+                        }
+                    )
         runtimes["statcheck"] = (time.perf_counter() - t0) * 1000.0
 
     # --- Domain Plugins ---

@@ -337,6 +337,93 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
                             self.assertTrue(proof_zh["roundtrip_verified"])
                             self.assertEqual(proof_zh["findings_verified_3way"], 2)
 
+    def test_v120_structural_fixes_subarticle_cross_table_file_and_definitions(self) -> None:
+        from sciaudit import TableData, audit_cross_table_ci_consistency
+        from sciaudit.core.dual_track_compiler import (
+            _lookup_mechanical_definition,
+            build_frozen_audit_ledger,
+            localize_frozen_ledger_via_vault,
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 1. JATS <sub-article> peer-review decision letters must NOT trigger alerts on main article
+            jats_p = root / "peer_review_article.xml"
+            jats_p.write_text(
+                "<article><body>"
+                "<p>Final published estimate was 1.62 (95% CI: 0.92-2.87).</p>"
+                "</body>"
+                '<sub-article article-type="aggregated-review-documents" specific-use="decision-letter">'
+                '<body><p>Reviewer 1: the draft wrote an impossible "3.12 (95% CI: 0.92-2.87)".</p></body>'
+                "</sub-article></article>",
+                encoding="utf-8",
+            )
+            rep_jats = audit_targets([jats_p])
+            self.assertEqual(rep_jats.alerts, [], f"Expected 0 alerts on <sub-article>, got: {rep_jats.alerts}")
+
+            # 2. CORE-STAT-003 attributes Alert.file to the actual offending file (not tables[0])
+            #    and isolates separate paper directories in multi-directory batch scans
+            dir_a = root / "paper_clean"
+            dir_b = root / "paper_shrinkage"
+            dir_a.mkdir()
+            dir_b.mkdir()
+            write_xlsx(
+                dir_a / "s001_clean.xlsx",
+                {"CohortA": [["Model", "AUC", "95% CI lower", "95% CI upper"], ["NetA", 0.850, 0.800, 0.900]]},
+            )
+            write_xlsx(
+                dir_b / "s002_bad.xlsx",
+                {
+                    "MainTable": [["Model", "AUC", "95% CI lower", "95% CI upper"], ["DeepModel", 0.850, 0.800, 0.900]],
+                    "SuppTable": [["Model", "AUC", "95% CI lower", "95% CI upper"], ["DeepModel", 0.850, 0.84842, 0.85158]],
+                },
+            )
+            rep_multi = audit_targets([dir_a, dir_b])
+            c3 = [a for a in rep_multi.alerts if a.rule_id == "CORE-STAT-003"]
+            self.assertEqual(len(c3), 1)
+            self.assertIn("s002_bad.xlsx", str(c3[0].file))
+            self.assertNotIn("s001_clean.xlsx", str(c3[0].file))
+
+            # Cross-directory isolation: same model name across two unrelated paper dirs must NOT cross-fire
+            dir_c = root / "paper_unrelated_wide"
+            dir_d = root / "paper_unrelated_narrow"
+            dir_c.mkdir()
+            dir_d.mkdir()
+            write_xlsx(
+                dir_c / "tab_c.xlsx",
+                {"TabC": [["Model", "AUC", "95% CI lower", "95% CI upper"], ["SharedName", 0.850, 0.800, 0.900]]},
+            )
+            write_xlsx(
+                dir_d / "tab_d.xlsx",
+                {"TabD": [["Model", "AUC", "95% CI lower", "95% CI upper"], ["SharedName", 0.850, 0.84842, 0.85158]]},
+            )
+            rep_iso = audit_targets([dir_c, dir_d])
+            self.assertEqual([a for a in rep_iso.alerts if a.rule_id == "CORE-STAT-003"], [])
+
+            # 3. CORE-STAT-003 CI-only midpoint scale invariant rejects Z-score vs cm cross-scale mismatch
+            t_z = TableData(
+                name="Fig2_Zscore",
+                headers=["Outcome", "Height 95% CI lower", "Height 95% CI upper"],
+                rows=[["Height", 0.095, 0.201]],  # mid = 0.148, width = 0.106
+            )
+            t_cm = TableData(
+                name="FigS7_cm",
+                headers=["Outcome", "Height 95% CI lower", "Height 95% CI upper"],
+                rows=[["Height", 0.455, 1.615]],  # mid = 1.035, width = 1.160 (10.9x wider, completely different scale)
+            )
+            self.assertEqual(audit_cross_table_ci_consistency([t_z, t_cm])[0], [])
+
+            # 4. Accurate EN & ZH mechanical definitions for CORE-STAT-003 / 004 / 005 (no mis-pasted domain wording)
+            self.assertIn("widths", _lookup_mechanical_definition("CORE-STAT-003").lower())
+            self.assertIn("machine epsilon", _lookup_mechanical_definition("CORE-STAT-004").lower())
+            self.assertIn("p-value", _lookup_mechanical_definition("CORE-STAT-005").lower())
+            led_c3 = build_frozen_audit_ledger(dir_b)
+            zh_c3, _ = localize_frozen_ledger_via_vault(led_c3, lang="zh")
+            c3_recs = [r for r in zh_c3.findings if r.rule_id == "CORE-STAT-003"]
+            self.assertEqual(len(c3_recs), 1)
+            self.assertIn("置信区间宽度", c3_recs[0].mechanical_definition)
+
 
 if __name__ == "__main__":
     unittest.main()

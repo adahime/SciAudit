@@ -1222,8 +1222,20 @@ def audit_cross_table_ci_consistency(
                 best_match: tuple[float, CIRecord, CIRecord] | None = None
                 for a in samp_a:
                     for b in samp_b:
-                        if a.estimate is not None and b.estimate is not None and abs(a.estimate - b.estimate) > 0.015:
-                            continue
+                        if a.estimate is not None and b.estimate is not None:
+                            if abs(a.estimate - b.estimate) > 0.015:
+                                continue
+                        else:
+                            # Same-scale midpoint invariant for CI-only rows (e.g. prevents Z-score vs cm mismatch)
+                            c_a = a.estimate if a.estimate is not None else 0.5 * (a.lo + a.hi)
+                            c_b = b.estimate if b.estimate is not None else 0.5 * (b.lo + b.hi)
+                            narrow, wide = (a, b) if a.width <= b.width else (b, a)
+                            c_n = c_a if narrow is a else c_b
+                            pad = 0.02 * wide.width + 0.015
+                            if c_n < wide.lo - pad or c_n > wide.hi + pad:
+                                continue
+                            if abs(c_a - c_b) > max(0.05, 0.25 * max(abs(c_a), abs(c_b))):
+                                continue
                         if (
                             a.n_sample is not None
                             and b.n_sample is not None
@@ -1256,6 +1268,8 @@ def audit_cross_table_ci_consistency(
                         "metric": mkey,
                         "table_a": a.table_name,
                         "table_b": b.table_name,
+                        "source_file_a": a.source_file,
+                        "source_file_b": b.source_file,
                         "width_a": round(a.width, 6),
                         "width_b": round(b.width, 6),
                         "width_ratio": round(ratio, 3),
@@ -1290,11 +1304,15 @@ def audit_cross_table_ci_consistency(
                     f"CI width contradiction between '{top['table_a']}' (width={top['width_a']:.5f}) and "
                     f"'{top['table_b']}' (width={top['width_b']:.5f}){sqrt_note}."
                 ),
-                file=tables[0].source_file if tables else None,
+                file=top.get("source_file_a") or top.get("source_file_b") or (tables[0].source_file if tables else None),
                 location=f"'{top['table_a']}' vs '{top['table_b']}'",
                 evidence={
                     "n_contradictions": len(contradictions),
                     "max_ratio": top["width_ratio"],
+                    "sheet_a": top["table_a"],
+                    "sheet_b": top["table_b"],
+                    "source_file_a": top.get("source_file_a"),
+                    "source_file_b": top.get("source_file_b"),
                     "contradictions": contradictions[:10],
                 },
             )
