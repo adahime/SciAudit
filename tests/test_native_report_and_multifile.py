@@ -207,15 +207,23 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertIn("CONSOLIDATED NATIVE REPORTS EXPORTED", repl_out.getvalue())
 
     def test_apa_leading_dot_zh_excerpt_doc_multitest_and_tounicode_pdf_roundtrip(self) -> None:
+        import sys
+        import zlib
         from unittest.mock import patch
 
         from sciaudit.core.dual_track_compiler import (
+            _compile_xlsx_from_ledger,
             _extract_pdf_text_roundtrip,
             _extract_pdf_text_stdlib_objects,
             build_frozen_audit_ledger,
             localize_frozen_ledger_via_vault,
+            verify_dual_track_roundtrip,
         )
-        from sciaudit.core.dual_track_renderers import _find_headless_chromium_binary
+        from sciaudit.core.dual_track_renderers import (
+            _find_headless_chromium_binary,
+            _try_browser_html_to_pdf,
+            render_ledger_html,
+        )
 
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -256,8 +264,6 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertIn("0.50", d006[0].message)
 
             # 3. Synthetic Chromium-style /ToUnicode CMap PDF decoded purely with stdlib (zero pypdf)
-            import zlib
-
             cmap_raw = (
                 b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
                 b"1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
@@ -282,22 +288,35 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
 
             # 4. If Edge/Chrome is present locally, verify real Chromium HTML-to-PDF round-trip with pypdf disabled
             if _find_headless_chromium_binary():
-                from sciaudit.core.dual_track_renderers import _try_browser_html_to_pdf, render_ledger_html
-                from sciaudit.core.dual_track_compiler import _compile_xlsx_from_ledger, verify_dual_track_roundtrip
-
-                hp = root / "apa_zh.html"
-                pp = root / "apa_zh_browser.pdf"
-                xp = root / "apa_zh_browser.xlsx"
-                hp.write_text(render_ledger_html(zh_ledger, lang="zh"), encoding="utf-8")
-                _compile_xlsx_from_ledger(zh_ledger, xp)
-                if _try_browser_html_to_pdf(hp, pp):
+                hp_en = root / "apa_en.html"
+                pp_en = root / "apa_en_browser.pdf"
+                xp_en = root / "apa_en_browser.xlsx"
+                hp_en.write_text(render_ledger_html(base_ledger, lang="en"), encoding="utf-8")
+                _compile_xlsx_from_ledger(base_ledger, xp_en, lang="en")
+                if _try_browser_html_to_pdf(hp_en, pp_en):
                     with patch.dict("sys.modules", {"pypdf": None}):
-                        txt = _extract_pdf_text_roundtrip(pp)
-                        self.assertIn("源数据与代码核验报告", txt)
-                        self.assertNotIn("\ufffd", txt)
-                        proof = verify_dual_track_roundtrip(zh_ledger, xp, pp)
-                        self.assertTrue(proof["roundtrip_verified"])
-                        self.assertEqual(proof["findings_verified_3way"], 2)
+                        txt_en = _extract_pdf_text_roundtrip(pp_en)
+                        self.assertIn("Source Data & Code Verification Report", txt_en)
+                        self.assertNotIn("\ufffd", txt_en)
+                        proof_en = verify_dual_track_roundtrip(base_ledger, xp_en, pp_en)
+                        self.assertTrue(proof_en["roundtrip_verified"])
+                        self.assertEqual(proof_en["findings_verified_3way"], 2)
+
+                # Verify CJK Chromium PDF round-trip where desktop system CJK fonts are available
+                if not sys.platform.startswith("linux"):
+                    hp_zh = root / "apa_zh.html"
+                    pp_zh = root / "apa_zh_browser.pdf"
+                    xp_zh = root / "apa_zh_browser.xlsx"
+                    hp_zh.write_text(render_ledger_html(zh_ledger, lang="zh"), encoding="utf-8")
+                    _compile_xlsx_from_ledger(zh_ledger, xp_zh, lang="zh")
+                    if _try_browser_html_to_pdf(hp_zh, pp_zh):
+                        with patch.dict("sys.modules", {"pypdf": None}):
+                            txt_zh = _extract_pdf_text_roundtrip(pp_zh)
+                            self.assertIn("源数据与代码核验报告", txt_zh)
+                            self.assertNotIn("\ufffd", txt_zh)
+                            proof_zh = verify_dual_track_roundtrip(zh_ledger, xp_zh, pp_zh)
+                            self.assertTrue(proof_zh["roundtrip_verified"])
+                            self.assertEqual(proof_zh["findings_verified_3way"], 2)
 
 
 if __name__ == "__main__":
