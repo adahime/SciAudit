@@ -136,7 +136,12 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
                 self.assertTrue(out_x.is_file() and out_x.stat().st_size > 1000)
                 self.assertTrue(out_p.is_file() and out_p.stat().st_size > 500)
                 self.assertTrue(out_h.is_file())
-                self.assertIn("MARCH1", out_h.read_text(encoding="utf-8"))
+                html_txt = out_h.read_text(encoding="utf-8")
+                self.assertIn("MARCH1", html_txt)
+                if lg == "en":
+                    self.assertIn("may include false positives", html_txt)
+                else:
+                    self.assertIn("可能存在假阳性", html_txt)
 
             clean_csv = root / "clean.csv"
             clean_csv.write_text(
@@ -200,6 +205,99 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             rc = run_interactive_console(cli_main, in_stream=repl_in, out_stream=repl_out)
             self.assertEqual(rc, 0)
             self.assertIn("CONSOLIDATED NATIVE REPORTS EXPORTED", repl_out.getvalue())
+
+    def test_apa_leading_dot_zh_excerpt_doc_multitest_and_tounicode_pdf_roundtrip(self) -> None:
+        from unittest.mock import patch
+
+        from sciaudit.core.dual_track_compiler import (
+            _extract_pdf_text_roundtrip,
+            _extract_pdf_text_stdlib_objects,
+            build_frozen_audit_ledger,
+            localize_frozen_ledger_via_vault,
+        )
+        from sciaudit.core.dual_track_renderers import _find_headless_chromium_binary
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. APA leading-dot `p = .0012` & non-multitest `p = .041`: metric bar populated, Chinese excerpt clean, zero backticks
+            apa_xml = root / "apa_stats.xml"
+            apa_xml.write_text(
+                "<article><body>"
+                "<p>Primary test gave t(24) = 0.50, p = .0012 and secondary t(22) = 2.50, p = .041.</p>"
+                "</body></article>",
+                encoding="utf-8",
+            )
+            base_ledger = build_frozen_audit_ledger(apa_xml)
+            zh_ledger, _ = localize_frozen_ledger_via_vault(base_ledger, lang="zh")
+            self.assertEqual(len(zh_ledger.findings), 2)
+            for rec in zh_ledger.findings:
+                self.assertTrue(rec.has_numeric_pair, f"Missing numeric pair on {rec}")
+                self.assertIsNotNone(rec.observed_value)
+                self.assertIsNotNone(rec.reference_value)
+                self.assertIn("原文报告:", rec.verbatim_excerpt)
+                self.assertNotIn("`", rec.verbatim_excerpt)
+
+            # 2. Methods-level Holm-Bonferroni suppresses conservative larger p (.041 > .0204)
+            #    but STILL flags impossible smaller p (.0012 << .6216) as P0!
+            holm_xml = root / "holm_methods.xml"
+            holm_xml.write_text(
+                "<article><body>"
+                "<sec><title>Methods</title><p>Pairwise comparisons used Holm-Bonferroni correction.</p></sec>"
+                "<sec><title>Results</title>"
+                "<p>Adjusted comparison t(22) = 2.50, p = .041 was preserved.</p>"
+                "<p>Impossible smaller p-value t(24) = 0.50, p = .0012 must still fail P0.</p>"
+                "</sec></body></article>",
+                encoding="utf-8",
+            )
+            rep_holm = audit_targets([holm_xml])
+            d006 = [a for a in rep_holm.alerts if a.rule_id == "DOC-STAT-006"]
+            self.assertEqual(len(d006), 1)
+            self.assertEqual(d006[0].priority, "P0")
+            self.assertIn("0.50", d006[0].message)
+
+            # 3. Synthetic Chromium-style /ToUnicode CMap PDF decoded purely with stdlib (zero pypdf)
+            import zlib
+
+            cmap_raw = (
+                b"/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+                b"1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+                b"2 beginbfchar\n<0001> <6E90>\n<0002> <0041>\nendbfchar\n"
+                b"1 beginbfrange\n<0010> <0012> <0031>\nendbfrange\n"
+                b"endcmap\nend\nend\n"
+            )
+            c_comp = zlib.compress(cmap_raw)
+            st_comp = zlib.compress(b"BT\n/F4 12 Tf\n<00010002> Tj\n[<0010> -5 <00110012>] TJ\nET\n")
+            fake_pdf = (
+                b"%PDF-1.4\n"
+                b"1 0 obj\n<< /Type /Page /Resources << /Font << /F4 2 0 R >> >> /Contents 4 0 R >>\nendobj\n"
+                b"2 0 obj\n<< /Type /Font /Subtype /Type0 /ToUnicode 3 0 R >>\nendobj\n"
+                b"3 0 obj\n<< /Length " + str(len(c_comp)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+                + c_comp + b"\nendstream\nendobj\n"
+                b"4 0 obj\n<< /Length " + str(len(st_comp)).encode() + b" /Filter /FlateDecode >>\nstream\n"
+                + st_comp + b"\nendstream\nendobj\n%%EOF\n"
+            )
+            extracted = _extract_pdf_text_stdlib_objects(fake_pdf)
+            self.assertIn("源A123", extracted)
+            self.assertNotIn("\ufffd", extracted)
+
+            # 4. If Edge/Chrome is present locally, verify real Chromium HTML-to-PDF round-trip with pypdf disabled
+            if _find_headless_chromium_binary():
+                from sciaudit.core.dual_track_renderers import _try_browser_html_to_pdf, render_ledger_html
+                from sciaudit.core.dual_track_compiler import _compile_xlsx_from_ledger, verify_dual_track_roundtrip
+
+                hp = root / "apa_zh.html"
+                pp = root / "apa_zh_browser.pdf"
+                xp = root / "apa_zh_browser.xlsx"
+                hp.write_text(render_ledger_html(zh_ledger, lang="zh"), encoding="utf-8")
+                _compile_xlsx_from_ledger(zh_ledger, xp)
+                if _try_browser_html_to_pdf(hp, pp):
+                    with patch.dict("sys.modules", {"pypdf": None}):
+                        txt = _extract_pdf_text_roundtrip(pp)
+                        self.assertIn("源数据与代码核验报告", txt)
+                        self.assertNotIn("\ufffd", txt)
+                        proof = verify_dual_track_roundtrip(zh_ledger, xp, pp)
+                        self.assertTrue(proof["roundtrip_verified"])
+                        self.assertEqual(proof["findings_verified_3way"], 2)
 
 
 if __name__ == "__main__":

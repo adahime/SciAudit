@@ -91,7 +91,7 @@ _STYLES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="20">
+  <cellXfs count="21">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
     <xf numFmtId="49" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
@@ -112,6 +112,7 @@ _STYLES_XML = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <xf numFmtId="49" fontId="3" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="164" fontId="7" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
     <xf numFmtId="49" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>
+    <xf numFmtId="49" fontId="2" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
   </cellXfs>
   <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>"""
@@ -152,7 +153,26 @@ def _wrap_worksheet_xml(
     )
 
 
-def _build_summary_sheet_xml(ledger: Any) -> str:
+_REPO_AUTHOR = "Xingyu Zhang"
+_REPO_URL = "https://github.com/adahime/SciAudit"
+_REPORT_DISCLAIMER_EN = (
+    "Notice: Automated deterministic alerts are engineering diagnostics (not determinations of misconduct) "
+    "and may include false positives. All outputs and conclusions are solely the user's responsibility; "
+    "publishing raw reports without independent human line-by-line verification against the original "
+    "manuscript, Methods, and source files is strictly prohibited."
+)
+_REPORT_DISCLAIMER_ZH = (
+    "声明：本报告基于确定性规则生成，检出项属于工程诊断信号（并非对学术不端的自动裁定）且可能存在假阳性。"
+    "使用本软件得出的全部结论均由使用者自行承担责任；严禁未经独立人工逐项对照论文 Methods 原文与源文件核实，"
+    "直接将原始审计报告或告警记录公开发布。"
+)
+
+
+def _get_report_disclaimer(is_zh: bool) -> str:
+    return _REPORT_DISCLAIMER_ZH if is_zh else _REPORT_DISCLAIMER_EN
+
+
+def _build_summary_sheet_xml(ledger: Any, *, is_zh: bool = False) -> str:
     n_find = len(ledger.findings)
     last_find_r = 4 + max(n_find, 1)
     p0_cnt = sum(1 for r in ledger.findings if r.priority == "P0")
@@ -173,10 +193,14 @@ def _build_summary_sheet_xml(ledger: Any) -> str:
         '<row r="2" ht="20" customHeight="1">'
         + _xml_str_cell(
             "A2",
-            f"{ledger.engine_label} | UTC: {ledger.generated_utc} | SHA-256: {ledger.ledger_sha256[:24]}...",
+            f"{ledger.engine_label} | {_REPO_AUTHOR} | {_REPO_URL} | UTC: {ledger.generated_utc} | SHA-256: {ledger.ledger_sha256[:24]}...",
             2,
         )
         + "".join(_xml_empty_cell(f"{_col_letter(c)}2", 2) for c in range(2, 7))
+        + "</row>",
+        '<row r="3" ht="30" customHeight="1">'
+        + _xml_str_cell("A3", _get_report_disclaimer(is_zh), 20)
+        + "".join(_xml_empty_cell(f"{_col_letter(c)}3", 20) for c in range(2, 7))
         + "</row>",
         '<row r="4" ht="23" customHeight="1">'
         + _xml_str_cell("A4", "Category", 3)
@@ -238,7 +262,7 @@ def _build_summary_sheet_xml(ledger: Any) -> str:
         + _xml_formula_num_cell("F8", "SUM(F5:F7)", p2_cnt, 16)
         + "</row>"
     )
-    return _wrap_worksheet_xml([16, 36, 14, 14, 14, 14], s1_rows, ["A1:F1", "A2:F2"], freeze_row=4, tab_selected=True)
+    return _wrap_worksheet_xml([16, 36, 14, 14, 14, 14], s1_rows, ["A1:F1", "A2:F2", "A3:F3"], freeze_row=4, tab_selected=True)
 
 
 def _build_findings_sheet_xml(ledger: Any) -> str:
@@ -332,10 +356,11 @@ def _build_findings_sheet_xml(ledger: Any) -> str:
     return _wrap_worksheet_xml([11, 13, 10, 22, 28, 76, 46, 14, 14, 14], s2_rows, ["A1:J1", "A2:J2"], freeze_row=4)
 
 
-def compile_xlsx_from_ledger(ledger: Any, out_xlsx: Path, fallback_entry_cls: Any) -> None:
+def compile_xlsx_from_ledger(ledger: Any, out_xlsx: Path, fallback_entry_cls: Any, *, lang: str = "en") -> None:
     """Write a clean 3-sheet styled OpenXML `.xlsx` leaving non-applicable numeric cells blank."""
+    is_zh = lang.strip().lower() in ("zh", "zh-cn", "zh-hans", "cn")
     entries = ledger.manifest or (fallback_entry_cls("target", 0, ledger.ledger_sha256),)
-    sheet1_xml = _build_summary_sheet_xml(ledger)
+    sheet1_xml = _build_summary_sheet_xml(ledger, is_zh=is_zh)
     sheet2_xml = _build_findings_sheet_xml(ledger)
 
     s3_rows: list[str] = [
@@ -486,7 +511,19 @@ _REPORT_CSS_TEMPLATE = """
       break-after: avoid;
       page-break-after: avoid;
     }
-    .meta-strip { font-size: 10pt; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+    .meta-strip { font-size: 9.5pt; color: var(--muted); line-height: 1.55; overflow-wrap: anywhere; }
+    .meta-link { color: var(--primary); text-decoration: none; }
+    .meta-link:hover { text-decoration: underline; }
+    .disclaimer-strip {
+      font-size: 8.5pt;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--rule-light);
+      border-inline-start: 2.5px solid var(--border);
+      padding: 6px 10px;
+      margin: 0 0 12px 0;
+      line-height: 1.45;
+    }
     table { width: 100%; border-collapse: collapse; margin: 8px 0 13px 0; break-inside: auto; }
     th, td { text-align: start; padding: 5.5px 9px; font-size: 10pt; vertical-align: top; overflow-wrap: break-word; }
     th { background: var(--primary); color: #ffffff; font-weight: 700; }
@@ -528,7 +565,7 @@ _REPORT_CSS_TEMPLATE = """
     .b-p1 { background: var(--p1-bg); color: var(--p1-fg); }
     .b-p2 { background: var(--p2-bg); color: var(--p2-fg); }
     .sub-note { font-weight: 400; font-size: 9.5pt; color: var(--muted); }
-    .f-grid { display: grid; grid-template-columns: 78px 1fr; row-gap: 3.5px; column-gap: 10px; font-size: 10pt; }
+    .f-grid { display: grid; grid-template-columns: 96px 1fr; row-gap: 3.5px; column-gap: 10px; font-size: 10pt; }
     .f-lbl { font-weight: 600; color: var(--muted); }
     .f-val { color: var(--text); overflow-wrap: anywhere; }
     .f-pre {
@@ -668,11 +705,14 @@ def render_ledger_html(ledger: Any, *, lang: str = "en") -> str:
         f"  <title>{title_txt} — {esc(ledger.target_name)}</title>\n  <style>{css}</style>\n</head>\n"
         f"<body>\n  <main class=\"document-flow\">\n"
         f"    <header class=\"doc-banner\">\n      <h1>{title_txt}</h1>\n      <div class=\"meta-strip\">\n"
-        f"        <strong>{'对象' if is_zh else 'Target'}:</strong> <span class=\"mono\">{esc(ledger.target_name)}</span> &nbsp;|&nbsp;\n"
         f"        <strong>{'引擎' if is_zh else 'Engine'}:</strong> {esc(ledger.engine_label)} &nbsp;|&nbsp;\n"
+        f"        <strong>{'作者' if is_zh else 'Author'}:</strong> {esc(_REPO_AUTHOR)} &nbsp;|&nbsp;\n"
+        f"        <strong>{'仓库' if is_zh else 'Repo'}:</strong> <a class=\"meta-link mono\" href=\"{esc(_REPO_URL)}\">{esc(_REPO_URL)}</a><br>\n"
+        f"        <strong>{'对象' if is_zh else 'Target'}:</strong> <span class=\"mono\">{esc(ledger.target_name)}</span> &nbsp;|&nbsp;\n"
         f"        <strong>{'时间' if is_zh else 'Date (UTC)'}:</strong> <span class=\"mono\">{esc(ledger.generated_utc)}</span><br>\n"
         f"        <strong>{'清单 SHA-256' if is_zh else 'Manifest SHA-256'}:</strong> <span class=\"mono\">{esc(ledger.ledger_sha256)}</span>\n"
         f"      </div>\n    </header>\n"
+        f"    <div class=\"disclaimer-strip\">{esc(_get_report_disclaimer(is_zh))}</div>\n"
         f"    <h2>{'1. 汇总统计' if is_zh else '1. Summary'}</h2>\n"
         f"    <table><thead><tr>"
         f"<th style=\"width:14%\">{'类别' if is_zh else 'Category'}</th>"
@@ -848,12 +888,14 @@ def write_minimal_deterministic_pdf(ledger: Any, out_pdf: Path, *, lang: str = "
     )
     styled_rows: list[tuple[str, str]] = [
         ("banner_title", banner_hdr),
-        ("banner_sub", f"Engine: {ledger.engine_label} | UTC: {ledger.generated_utc}"),
+        ("banner_sub", f"{ledger.engine_label} | {_REPO_AUTHOR} | {_REPO_URL} | UTC: {ledger.generated_utc}"),
         ("meta_line", f"Manifest SHA-256: {ledger.ledger_sha256}"),
         (
             "meta_line",
             f"Summary: Total={len(ledger.findings)} (A={ledger.category_a_count}, B={ledger.category_b_count}, C={ledger.category_c_count})",
         ),
+        ("spacer", ""),
+        ("disclaimer", _get_report_disclaimer(is_zh)),
         ("spacer", ""),
     ]
     loc_lbl = "位置" if is_zh else "Location"
@@ -1009,9 +1051,9 @@ def write_minimal_deterministic_pdf(ledger: Any, out_pdf: Path, *, lang: str = "
             fsize = (
                 10.2
                 if style_tag == "banner_title"
-                else (8.4 if style_tag == "banner_sub" else (8.0 if style_tag == "card_mono" else 8.7))
+                else (7.6 if style_tag == "disclaimer" else (8.4 if style_tag == "banner_sub" else (8.0 if style_tag == "card_mono" else 8.7)))
             )
-            txt_cmds.append("1 1 1 rg" if is_banner else "0.10 0.13 0.19 rg")
+            txt_cmds.append("1 1 1 rg" if is_banner else ("0.35 0.40 0.48 rg" if style_tag == "disclaimer" else "0.10 0.13 0.19 rg"))
             latin_font = "/F4" if style_tag == "card_mono" else ("/F1B" if is_bold else "/F1")
 
             for slot, seg in _split_pdf_font_runs(ln):

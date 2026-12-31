@@ -86,6 +86,13 @@ _ADJUSTED_P_RE = re.compile(
     r"\b(?:adjusted|bonferroni|holm|hochberg|benjamini|\bfdr\b|q[- ]?val|sidak|tukey|dunnett|corrected\s+p|p[_\s]*(?:adj|corr|fdr|bonf))\b",
     re.I,
 )
+_DOC_MULTI_TEST_RE = re.compile(
+    r"\b(?:bonferroni|holm(?:[-–—\s]+bonferroni|[-–—\s]+sidak)?|hochberg|"
+    r"benjamini(?:[-–—\s]+hochberg|[-–—\s]+yekutieli)?|tukey(?:\s+hsd)?|"
+    r"sidak|dunnett|false\s+discovery\s+rate|fdr[- ]?(?:adjusted|corrected)|"
+    r"multiple[- ](?:testing|comparison)s?\s+(?:correction|adjustment))\b",
+    re.I,
+)
 
 
 def _decimals(num_str: str) -> int:
@@ -116,6 +123,7 @@ def audit_inline_test_statistics(
     n_verified = 0
 
     full_doc_one_sided = any(_ONE_SIDED_RE.search(seg.text) for seg in segments)
+    full_doc_multi_test = any(_DOC_MULTI_TEST_RE.search(seg.text) for seg in segments)
 
     def _emit_finding(
         *,
@@ -209,7 +217,7 @@ def audit_inline_test_statistics(
 
         # Multiple-comparison adjusted p-values can legitimately be LARGER than raw two-sided p,
         # NEVER smaller than raw p!
-        if is_adjusted_ctx and p_rep >= p_min - dp - 1e-6:
+        if (is_adjusted_ctx or full_doc_multi_test) and p_rep >= p_min - dp - 1e-6:
             return
 
         op_norm = {"≤": "<", "≥": ">"}.get(p_op, p_op)

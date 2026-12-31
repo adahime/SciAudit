@@ -259,6 +259,7 @@ def _extract_structured_comparison(
     for obs_k, ref_k, en_o, en_r, zh_o, zh_r in (
         ("cached_value", "evaluated_value", "Cached", "Recalculated", "缓存值", "重算值"),
         ("cached_value", "expected_value", "Cached", "Expected", "缓存值", "理论值"),
+        ("p_reported", "p_recalculated", "Reported P", "Recalculated P", "报告 P 值", "复算 P 值"),
         ("p_reported", "p_two_sided", "Reported P", "Recalculated P", "报告 P 值", "复算 P 值"),
         ("reported_p", "two_sided_p", "Reported P", "Recalculated P", "报告 P 值", "复算 P 值"),
         ("reported_p", "recalculated_p", "Reported P", "Recalculated P", "报告 P 值", "复算 P 值"),
@@ -339,7 +340,8 @@ def _extract_structured_comparison(
 
     if "STAT-006" in rid:
         m_p = re.search(
-            r"\bp\s*[=<]\s*([0-9]+\.[0-9]+(?:e[-+]?\d+)?).*?\bP\s*=\s*([0-9]+\.[0-9]+(?:e[-+]?\d+)?)",
+            r"\bp\s*[=<≤]\s*((?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:e[-+]?\d+)?).*?"
+            r"\bP\s*=\s*((?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:e[-+]?\d+)?)",
             message or "",
             re.I,
         )
@@ -394,6 +396,10 @@ def _extract_protected_identifier(
     return f"LOC_{loc}" if re.fullmatch(r"[-+]?\d+(?:\.\d+)?", loc) else (loc or alert_rule_id)
 
 
+def _strip_md_backticks(text: str) -> str:
+    return re.sub(r"`([^`]+)`", r"\1", text)
+
+
 def _format_public_evidence(alert: Alert, *, lang: str = "en") -> str:
     is_zh = lang.strip().lower() in ("zh", "zh-cn", "zh-hans", "cn")
     ev = alert.evidence if isinstance(alert.evidence, dict) else {}
@@ -414,8 +420,59 @@ def _format_public_evidence(alert: Alert, *, lang: str = "en") -> str:
             f"Formula ={ev['formula']}; cached value = {ev.get('cached_value')}; recalculated = {recalc}",
             max_len=380,
         )
+    if ev.get("matched") and isinstance(ev.get("p_recalculated"), (int, float)):
+        matched = str(ev["matched"]).strip()
+        p_rec = float(ev["p_recalculated"])
+        bounds = ev.get("p_rounding_bounds")
+        is_dec = bool(ev.get("decision_error"))
+        if is_zh:
+            b_txt = (
+                f"（舍入容差区间 [{float(bounds[0]):.4g}, {float(bounds[1]):.4g}]）"
+                if isinstance(bounds, (list, tuple)) and len(bounds) == 2
+                else ""
+            )
+            dec_txt = " | 显著性结论方向翻转（α = 0.05）" if is_dec else ""
+            return _clean_xml_text(
+                f"原文报告: {matched} | 精确双尾复算 P = {p_rec:.4g}{b_txt}{dec_txt}",
+                max_len=380,
+            )
+        b_txt = (
+            f" (rounding-admissible range [{float(bounds[0]):.4g}, {float(bounds[1]):.4g}])"
+            if isinstance(bounds, (list, tuple)) and len(bounds) == 2
+            else ""
+        )
+        dec_txt = " | significance decision flip across alpha = 0.05" if is_dec else ""
+        return _clean_xml_text(
+            f"Reported: {matched} | Exact two-sided P = {p_rec:.4g}{b_txt}{dec_txt}",
+            max_len=380,
+        )
+    if ev.get("matched") and ev.get("domain_error"):
+        matched = str(ev["matched"]).strip()
+        if is_zh:
+            return _clean_xml_text(
+                f"原文报告: {matched} | 违反统计量数学定义域: {ev['domain_error']}",
+                max_len=380,
+            )
+        return _clean_xml_text(
+            f"Reported: {matched} | Mathematical domain violation: {ev['domain_error']}",
+            max_len=380,
+        )
+    if ev.get("matched") and isinstance(ev.get("p_reported"), (int, float)) and (
+        float(ev["p_reported"]) < 0.0 or float(ev["p_reported"]) > 1.0
+    ):
+        matched = str(ev["matched"]).strip()
+        pr = float(ev["p_reported"])
+        if is_zh:
+            return _clean_xml_text(
+                f"原文报告: {matched} | 报告 P 值 {pr:g} 超出合法区间 [0, 1]",
+                max_len=380,
+            )
+        return _clean_xml_text(
+            f"Reported: {matched} | Reported P-value {pr:g} lies outside [0, 1]",
+            max_len=380,
+        )
     if ev.get("raw_excerpt"):
-        return _clean_xml_text(ev["raw_excerpt"], max_len=380)
+        return _clean_xml_text(_strip_md_backticks(str(ev["raw_excerpt"])), max_len=380)
     if ev.get("manuscript_triple") and ev.get("source_data_triple"):
         stub = ev.get("manuscript_row_stub", ev.get("row_key", ""))
         sh = ev.get("source_data_sheet", "")
@@ -428,7 +485,7 @@ def _format_public_evidence(alert: Alert, *, lang: str = "en") -> str:
             f"Manuscript [{stub}]: {ev['manuscript_triple']} vs Source Data [{sh}]: {ev['source_data_triple']}",
             max_len=380,
         )
-    return _clean_xml_text(alert.message, max_len=380)
+    return _clean_xml_text(_strip_md_backticks(str(alert.message or "")), max_len=380)
 
 
 def _lookup_mechanical_definition(rule_id: str) -> str:
@@ -704,8 +761,8 @@ def build_frozen_audit_ledger(
     )
 
 
-def _compile_xlsx_from_ledger(ledger: FrozenAuditLedger, out_xlsx: Path) -> None:
-    _compile_xlsx_impl(ledger, out_xlsx, SourceManifestEntry)
+def _compile_xlsx_from_ledger(ledger: FrozenAuditLedger, out_xlsx: Path, *, lang: str = "en") -> None:
+    _compile_xlsx_impl(ledger, out_xlsx, SourceManifestEntry, lang=lang)
 
 
 def _extract_xlsx_all_strings_and_numbers(xlsx_path: Path) -> tuple[str, list[Alert]]:
@@ -727,6 +784,240 @@ def _extract_xlsx_all_strings_and_numbers(xlsx_path: Path) -> tuple[str, list[Al
     return " ".join(strings_bag), formula_alerts
 
 
+def _parse_pdf_tounicode_cmap(cmap_bytes: bytes) -> dict[bytes, str]:
+    """Parse PDF `/ToUnicode` CMap `beginbfchar` and `beginbfrange` mappings (pure stdlib)."""
+    txt = cmap_bytes.decode("latin-1", "ignore")
+    mapping: dict[bytes, str] = {}
+    for blk in re.findall(r"beginbfchar(.*?)endbfchar", txt, re.DOTALL):
+        for src_h, dst_h in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
+            try:
+                if len(src_h) % 2 == 0 and len(dst_h) % 2 == 0:
+                    mapping[bytes.fromhex(src_h)] = bytes.fromhex(dst_h).decode("utf-16-be", "ignore")
+            except Exception:
+                continue
+    for blk in re.findall(r"beginbfrange(.*?)endbfrange", txt, re.DOTALL):
+        for line in blk.splitlines():
+            s_ln = line.strip()
+            if not s_ln:
+                continue
+            m_arr = re.match(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", s_ln)
+            if m_arr:
+                s_hex, _e_hex, arr_s = m_arr.groups()
+                blen = max(1, len(s_hex) // 2)
+                start_i = int(s_hex, 16)
+                for off, dh in enumerate(re.findall(r"<([0-9A-Fa-f]+)>", arr_s)):
+                    try:
+                        if len(dh) % 2 == 0:
+                            mapping[(start_i + off).to_bytes(blen, "big")] = bytes.fromhex(dh).decode(
+                                "utf-16-be", "ignore"
+                            )
+                    except Exception:
+                        continue
+                continue
+            m_rng = re.match(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", s_ln)
+            if m_rng:
+                s_hex, e_hex, d_hex = m_rng.groups()
+                blen = max(1, len(s_hex) // 2)
+                start_i, end_i = int(s_hex, 16), int(e_hex, 16)
+                dst_i = int(d_hex, 16)
+                dblen = max(2, len(d_hex) // 2)
+                if end_i >= start_i and (end_i - start_i) <= 4096:
+                    for off in range(end_i - start_i + 1):
+                        try:
+                            mapping[(start_i + off).to_bytes(blen, "big")] = (
+                                (dst_i + off).to_bytes(dblen, "big").decode("utf-16-be", "ignore")
+                            )
+                        except Exception:
+                            continue
+    return mapping
+
+
+def _unescape_pdf_literal(s: str) -> str:
+    def _oct(m: re.Match[str]) -> str:
+        return chr(int(m.group(1), 8) & 0xFF)
+
+    s = re.sub(r"\\([0-7]{1,3})", _oct, s)
+    return (
+        s.replace("\\n", "\n")
+        .replace("\\r", "\r")
+        .replace("\\t", "\t")
+        .replace("\\(", "(")
+        .replace("\\)", ")")
+        .replace("\\\\", "\\")
+    )
+
+
+def _extract_pdf_text_stdlib_objects(raw: bytes) -> str:
+    """Pure-stdlib PDF text extractor supporting Chromium `/ToUnicode` CMaps, Type0 UTF-16BE, Symbol & WinAnsi."""
+    obj_bodies: dict[int, bytes] = {}
+    for m in re.finditer(rb"(\d+)\s+\d+\s+obj\b(.*?)endobj", raw, re.DOTALL):
+        obj_bodies[int(m.group(1))] = m.group(2)
+    if not obj_bodies:
+        return ""
+
+    def _decompress_stream(body: bytes) -> bytes | None:
+        sm = re.search(rb"stream\r?\n(.*?)\r?\nendstream", body, re.DOTALL)
+        if not sm:
+            return None
+        header = body[: sm.start()]
+        data = sm.group(1)
+        if b"/FlateDecode" in header:
+            try:
+                return zlib.decompress(data)
+            except Exception:
+                return None
+        return data
+
+    # Build font object descriptors: oid -> ("cmap", dict) | ("utf16be", None) | ("symbol", None) | ("winansi", None)
+    font_specs: dict[int, tuple[str, dict[bytes, str] | None]] = {}
+    for oid, body in obj_bodies.items():
+        m_tu = re.search(rb"/ToUnicode\s+(\d+)\s+\d+\s+R", body)
+        if m_tu:
+            tu_oid = int(m_tu.group(1))
+            if tu_oid in obj_bodies:
+                cm_bytes = _decompress_stream(obj_bodies[tu_oid])
+                if cm_bytes:
+                    cm = _parse_pdf_tounicode_cmap(cm_bytes)
+                    if cm:
+                        font_specs[oid] = ("cmap", cm)
+                        continue
+        if b"/UniGB-UTF16-H" in body or b"/UniCNS-UTF16-H" in body or b"/UniJIS-UTF16-H" in body:
+            font_specs[oid] = ("utf16be", None)
+        elif b"/BaseFont /Symbol" in body:
+            font_specs[oid] = ("symbol", None)
+        elif b"/Type /Font" in body or b"/Type/Font" in body:
+            font_specs[oid] = ("winansi", None)
+
+    def _extract_font_map_from_dict(dict_bytes: bytes) -> dict[str, tuple[str, dict[bytes, str] | None]]:
+        fmap: dict[str, tuple[str, dict[bytes, str] | None]] = {}
+        # Inline /Font << ... >>
+        for fm in re.finditer(rb"/Font\s*<<(.*?)>>", dict_bytes, re.DOTALL):
+            for nm, fref in re.findall(rb"/([A-Za-z0-9_+-]+)\s+(\d+)\s+\d+\s+R", fm.group(1)):
+                foid = int(fref)
+                if foid in font_specs:
+                    fmap[nm.decode("ascii", "ignore")] = font_specs[foid]
+        # Indirect /Font N 0 R
+        m_fref = re.search(rb"/Font\s+(\d+)\s+\d+\s+R", dict_bytes)
+        if m_fref:
+            fdict_oid = int(m_fref.group(1))
+            if fdict_oid in obj_bodies:
+                for nm, fref in re.findall(rb"/([A-Za-z0-9_+-]+)\s+(\d+)\s+\d+\s+R", obj_bodies[fdict_oid]):
+                    foid = int(fref)
+                    if foid in font_specs:
+                        fmap[nm.decode("ascii", "ignore")] = font_specs[foid]
+        return fmap
+
+    global_fmap: dict[str, tuple[str, dict[bytes, str] | None]] = {}
+    for body in obj_bodies.values():
+        global_fmap.update(_extract_font_map_from_dict(body))
+
+    def _decode_hex_token(hex_str: str, spec: tuple[str, dict[bytes, str] | None] | None) -> str:
+        if len(hex_str) % 2 != 0:
+            hex_str = hex_str + "0"
+        try:
+            raw_b = bytes.fromhex(hex_str)
+        except ValueError:
+            return ""
+        if not spec:
+            return ""
+        kind, cmap = spec
+        if kind == "cmap" and cmap:
+            key_lens = sorted({len(k) for k in cmap}, reverse=True)
+            out_chars: list[str] = []
+            i = 0
+            while i < len(raw_b):
+                matched = False
+                for kl in key_lens:
+                    if i + kl <= len(raw_b) and raw_b[i : i + kl] in cmap:
+                        out_chars.append(cmap[raw_b[i : i + kl]])
+                        i += kl
+                        matched = True
+                        break
+                if not matched:
+                    i += key_lens[-1] if key_lens else 1
+            return "".join(out_chars)
+        if kind == "utf16be":
+            if len(raw_b) % 2 == 0:
+                return raw_b.decode("utf-16-be", "replace")
+            return ""
+        if kind == "symbol":
+            return "".join(PDF_SYMBOL_BYTE_TO_CHAR.get(b, chr(b)) for b in raw_b)
+        return raw_b.decode("cp1252", "replace")
+
+    token_re = re.compile(
+        r"/([A-Za-z0-9_+-]+)\s+[0-9.+-]+\s+Tf"
+        r"|<([0-9A-Fa-f]+)>\s*Tj"
+        r"|\(((?:\\.|[^\\()])*)\)\s*Tj"
+        r"|\[([^\]]*)\]\s*TJ"
+    )
+
+    def _decode_content_stream(dec_b: bytes, fmap: dict[str, tuple[str, dict[bytes, str] | None]]) -> list[str]:
+        dec = dec_b.decode("latin-1", "ignore")
+        cur_font = ""
+        out: list[str] = []
+        for bt_blk in re.findall(r"\bBT\b(.*?)\bET\b", dec, re.DOTALL):
+            parts: list[str] = []
+            for m in token_re.finditer(bt_blk):
+                if m.group(1):
+                    cur_font = m.group(1)
+                elif m.group(2) is not None:
+                    spec = fmap.get(cur_font) or global_fmap.get(cur_font)
+                    parts.append(_decode_hex_token(m.group(2), spec))
+                elif m.group(3) is not None:
+                    parts.append(_unescape_pdf_literal(m.group(3)))
+                elif m.group(4) is not None:
+                    spec = fmap.get(cur_font) or global_fmap.get(cur_font)
+                    for sub in re.finditer(r"<([0-9A-Fa-f]+)>|\(((?:\\.|[^\\()])*)\)", m.group(4)):
+                        if sub.group(1) is not None:
+                            parts.append(_decode_hex_token(sub.group(1), spec))
+                        elif sub.group(2) is not None:
+                            parts.append(_unescape_pdf_literal(sub.group(2)))
+            if parts:
+                out.append("".join(parts))
+        return out
+
+    # Walk /Page objects in object order with per-page font resolution
+    chunks: list[str] = []
+    used_content_oids: set[int] = set()
+    for oid in sorted(obj_bodies):
+        body = obj_bodies[oid]
+        if not re.search(rb"/Type\s*/Page(?![a-zA-Z])", body):
+            continue
+        page_fmap = dict(global_fmap)
+        m_res_ref = re.search(rb"/Resources\s+(\d+)\s+\d+\s+R", body)
+        if m_res_ref and int(m_res_ref.group(1)) in obj_bodies:
+            page_fmap.update(_extract_font_map_from_dict(obj_bodies[int(m_res_ref.group(1))]))
+        page_fmap.update(_extract_font_map_from_dict(body))
+
+        content_oids: list[int] = []
+        m_c_arr = re.search(rb"/Contents\s*\[(.*?)\]", body, re.DOTALL)
+        if m_c_arr:
+            content_oids.extend(int(x) for x in re.findall(rb"(\d+)\s+\d+\s+R", m_c_arr.group(1)))
+        else:
+            m_c_one = re.search(rb"/Contents\s+(\d+)\s+\d+\s+R", body)
+            if m_c_one:
+                content_oids.append(int(m_c_one.group(1)))
+        for coid in content_oids:
+            if coid in obj_bodies and coid not in used_content_oids:
+                used_content_oids.add(coid)
+                dec_b = _decompress_stream(obj_bodies[coid])
+                if dec_b and b"BT" in dec_b:
+                    chunks.extend(_decode_content_stream(dec_b, page_fmap))
+
+    # Fallback: scan any remaining BT...ET content streams (e.g. Form XObjects)
+    if not chunks:
+        for oid in sorted(obj_bodies):
+            if oid in used_content_oids:
+                continue
+            body = obj_bodies[oid]
+            if b"/ToUnicode" in body or b"begincmap" in body:
+                continue
+            dec_b = _decompress_stream(body)
+            if dec_b and b"BT" in dec_b:
+                chunks.extend(_decode_content_stream(dec_b, global_fmap))
+    return "\n".join(chunks)
+
+
 def _extract_pdf_text_roundtrip(pdf_path: Path) -> str:
     try:
         pypdf_mod = importlib.import_module("pypdf")
@@ -737,6 +1028,9 @@ def _extract_pdf_text_roundtrip(pdf_path: Path) -> str:
     except Exception:
         pass
     raw = pdf_path.read_bytes()
+    obj_extracted = _extract_pdf_text_stdlib_objects(raw)
+    if obj_extracted.strip():
+        return obj_extracted
     chunks: list[str] = []
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", raw, re.DOTALL):
         try:
@@ -918,7 +1212,7 @@ def compile_verified_dual_track_pack(
 
     html_str = render_ledger_html(ledger, lang=lang)
     try:
-        _compile_xlsx_from_ledger(ledger, xlsx_p)
+        _compile_xlsx_from_ledger(ledger, xlsx_p, lang=lang)
         _compile_pdf_from_html(
             html_str,
             ledger,
