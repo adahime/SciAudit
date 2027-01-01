@@ -27,5 +27,5 @@ For due-diligence, consulting, or publisher integration inquiries, email **`taku
 
 - **Email:** `takuru1048596@gmail.com`
 - **ORCID:** https://orcid.org/0009-0005-6181-7465
-- **Portal:** https://adahime.github.io/
+- **Online Auditor:** https://adahime.github.io/
 - **GitHub:** https://github.com/adahime/SciAudit

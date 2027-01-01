@@ -5,15 +5,15 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
 
-[English](README.md) | **简体中文** | [在线核验](https://adahime.github.io/audit.html) | [公开实证台账](https://adahime.github.io/) | [出版商与机构对接](PUBLISHER_INTEGRATION.md) | [更新日志](CHANGELOG.md)
+[English](README.md) | **简体中文** | [在线核验](https://adahime.github.io/) | [公开实证台账](https://doi.org/10.5281/zenodo.24752563) | [出版商与机构对接](PUBLISHER_INTEGRATION.md) | [更新日志](CHANGELOG.md)
 
-[![在线一键核验](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%B8%80%E9%94%AE%E6%A0%B8%E9%AA%8C-%E6%B5%8F%E8%A7%88%E5%99%A8%E7%BA%AF%E6%9C%AC%E5%9C%B0%E6%8B%96%E6%8B%BD%E8%BF%90%E8%A1%8C-059669?style=for-the-badge)](https://adahime.github.io/audit.html)
+[![在线一键核验](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%B8%80%E9%94%AE%E6%A0%B8%E9%AA%8C-%E6%B5%8F%E8%A7%88%E5%99%A8%E7%BA%AF%E6%9C%AC%E5%9C%B0%E6%8B%96%E6%8B%BD%E8%BF%90%E8%A1%8C-059669?style=for-the-badge)](https://adahime.github.io/)
 
 SciAudit 是面向科研代码、补充材料数据表（`.xlsx`、`.csv`）与论文稿件（`.pdf`、`.docx`、JATS `.xml`）的静态核验工具。工具基于 Python 3.10+ 标准库与 NumPy 构建，可在投稿自查与同行评审阶段静态排查分析脚本、电子表格底层公式及正文统计表中的机械性错误。所有检测均在本地离线执行，支持完全断网环境运行，全程零数据外传、不执行外部不可信代码、不调用任何大模型。本项目基于 Apache-2.0 协议宽松开源，支持通过声明式 [YAML 规则包](sciaudit/rules/example_extensible_rules.yaml) 自由定制或增删规则模块，并在保留原署名与版权声明的前提下进行任意二次开发与集成。
 
 ## 快速开始
 
-**免安装在线试用：** 打开 **[adahime.github.io/audit.html](https://adahime.github.io/audit.html)** 直接拖入论文稿件、`.xlsx` 源数据、代码或 `.zip` 压缩包即可一键检测并导出双语报告（通过浏览器 WebAssembly 本地沙盒执行，文件始终保留在您的设备本地，不发送至任何外部服务器）。
+**免安装在线试用：** 打开 **[adahime.github.io](https://adahime.github.io/)** 直接拖入论文稿件、`.xlsx` 源数据、代码或 `.zip` 压缩包即可一键检测并导出双语报告（通过浏览器 WebAssembly 本地沙盒执行，文件始终保留在您的设备本地，不发送至任何外部服务器）。
 
 或在本地通过 GitHub 安装命令行版（如需解析 PDF 稿件，一并安装 `pdfplumber` 与 `pypdf`）：
 
@@ -126,7 +126,7 @@ sciaudit ./submission_bundle --rules custom_rules.yaml
 
 ## 公开实证记录
 
-* [**196 篇顶刊实证台账**](https://adahime.github.io/)（[Zenodo 10.5281/zenodo.24752563](https://doi.org/10.5281/zenodo.24752563)）— 人工逐项复核的正式出版版（VoR）缺陷记录，涵盖 *Nature*、*Science*、*Cell* 正刊 68 篇，以及 *NEJM*、*JAMA*、*The Lancet*、*The BMJ* 四大医学顶刊 3,500 篇均匀随机抽样中的 128 篇（`3.66%`）。
+* [**196 篇顶刊实证台账**](https://doi.org/10.5281/zenodo.24752563)（Zenodo `10.5281/zenodo.24752563`）— 人工逐项复核的正式出版版（VoR）缺陷记录，涵盖 *Nature*、*Science*、*Cell* 正刊 68 篇，以及 *NEJM*、*JAMA*、*The Lancet*、*The BMJ* 四大医学顶刊 3,500 篇均匀随机抽样中的 128 篇（`3.66%`）。
 
 * [**跨七大学科 Q1 审计**](https://doi.org/10.5281/zenodo.24581040) **与 [CNS 34 例代码公报](advisory-2026-11-28/)** — 8,572 篇已发表研究中的 216 例可复现缺陷及配套独立验真脚本。
 

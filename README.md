@@ -5,15 +5,15 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
 
-**English** | [简体中文](README_CN.md) | [Online Auditor](https://adahime.github.io/audit.html) | [Public Findings Register](https://adahime.github.io/) | [Publisher Integration](PUBLISHER_INTEGRATION.md) | [Changelog](CHANGELOG.md)
+**English** | [简体中文](README_CN.md) | [Online Auditor](https://adahime.github.io/) | [Public Findings Register](https://doi.org/10.5281/zenodo.24752563) | [Publisher Integration](PUBLISHER_INTEGRATION.md) | [Changelog](CHANGELOG.md)
 
-[![Launch Online Auditor](https://img.shields.io/badge/Launch_Online_Auditor-Drag_%26_Drop_%C2%B7_Runs_Locally_in_Browser-059669?style=for-the-badge)](https://adahime.github.io/audit.html)
+[![Launch Online Auditor](https://img.shields.io/badge/Launch_Online_Auditor-Drag_%26_Drop_%C2%B7_Runs_Locally_in_Browser-059669?style=for-the-badge)](https://adahime.github.io/)
 
 SciAudit is a static verification tool for scientific code, supplementary Source Data spreadsheets (`.xlsx`, `.csv`), and manuscripts (`.pdf`, `.docx`, JATS `.xml`). It checks analysis scripts, underlying spreadsheet formulas, and reported statistical tables for mechanical defects prior to peer review, running strictly locally on Python 3.10+ and NumPy. All checks execute 100% locally and offline (supporting fully air-gapped operation with zero external data transmission, zero untrusted code execution, and zero LLM calls). Released under the permissive Apache-2.0 license, it allows users to customize, add, or remove rule modules via declarative [YAML rule packs](sciaudit/rules/example_extensible_rules.yaml) and build derivative adaptations or integrations with attribution.
 
 ## Quickstart
 
-**No installation needed:** Drag and drop manuscripts, `.xlsx` Source Data, scripts, or `.zip` bundles directly in your browser at **[adahime.github.io/audit.html](https://adahime.github.io/audit.html)** (runs locally inside your browser via WebAssembly — your files never leave your device).
+**No installation needed:** Drag and drop manuscripts, `.xlsx` Source Data, scripts, or `.zip` bundles directly in your browser at **[adahime.github.io](https://adahime.github.io/)** (runs locally inside your browser via WebAssembly — your files never leave your device).
 
 Or install the CLI locally from GitHub (include `pdfplumber` and `pypdf` if scanning PDF manuscripts):
 
@@ -123,7 +123,7 @@ Post-publication forensic modules — including raw OpenXML provenance inspectio
 
 ## Public Findings
 
-- **[196-Article Flagship Register](https://adahime.github.io/)** ([Zenodo `10.5281/zenodo.24752563`](https://doi.org/10.5281/zenodo.24752563)) — Manually verified Version-of-Record defects across 68 articles in *Nature*, *Science*, and *Cell* and a uniform random sample of 3,500 articles in *NEJM*, *JAMA*, *The Lancet*, and *The BMJ* (`128 / 3,500`, `3.66%`).
+- **[196-Article Flagship Register](https://doi.org/10.5281/zenodo.24752563)** (Zenodo `10.5281/zenodo.24752563`) — Manually verified Version-of-Record defects across 68 articles in *Nature*, *Science*, and *Cell* and a uniform random sample of 3,500 articles in *NEJM*, *JAMA*, *The Lancet*, and *The BMJ* (`128 / 3,500`, `3.66%`).
 - **[Cross-Discipline Q1 Audit](https://doi.org/10.5281/zenodo.24581040) & [CNS 34-Case Advisory](advisory-2026-11-28/)** — 216 reproducible defects across 8,572 studies in seven disciplines, plus standalone verification scripts for published code benchmarks.
 - **[Clinical Software Remediation](https://doi.org/10.5281/zenodo.24527280)** — Private line-level disclosure of a sex-encoding inversion and `abs()` sign-stripping defect in `CKMAIcalc`, verified and patched upstream within six hours.
 
