@@ -704,16 +704,28 @@ def extract_pdf_segments(path: Path) -> list[TextSegment]:
     raise RuntimeError("Failed to parse PDF (" + "; ".join(backend_errors) + ")")
 
 
+_SCIAUDIT_DOSSIER_VER_RE = re.compile(r"\bSciAudit\s+v\d+\.\d+", re.IGNORECASE)
+_SCIAUDIT_DOSSIER_MARKER_RE = re.compile(
+    r"(?:[0-9a-f]{64}|Automated\s+deterministic\s+alerts\s+are\s+engineering\s+diagnostics"
+    r"|本报告基于确定性规则自动生成|(?:Manifest|清单)\s*SHA-256\s*[:：])",
+    re.IGNORECASE,
+)
+
+
+def _text_has_sciaudit_dossier_header(text: str) -> bool:
+    head = re.sub(r"\s+", " ", text)[:4000]
+    return (
+        "github.com/adahime/sciaudit" in head.lower()
+        and bool(_SCIAUDIT_DOSSIER_VER_RE.search(head))
+        and bool(_SCIAUDIT_DOSSIER_MARKER_RE.search(head))
+    )
+
+
 def _is_sciaudit_self_generated_dossier(segments: list[TextSegment]) -> bool:
     """Return True when extracted document text begins with SciAudit's own report header."""
     if not segments:
         return False
-    head = "\n".join(s.text for s in segments[:6])[:2500]
-    return (
-        "https://github.com/adahime/SciAudit" in head
-        and ("Engine: SciAudit" in head or "引擎: SciAudit" in head)
-        and ("Verification Report" in head or "核验报告" in head)
-    )
+    return _text_has_sciaudit_dossier_header(" ".join(s.text for s in segments[:40]))
 
 
 def extract_document_segments(path: Path) -> list[TextSegment]:
@@ -726,6 +738,14 @@ def extract_document_segments(path: Path) -> list[TextSegment]:
     if ext == ".docx":
         return extract_docx_segments(path)
     if ext in {".html", ".htm"}:
+        try:
+            raw_html = path.read_text(encoding="utf-8", errors="ignore")[:32000]
+        except OSError:
+            raw_html = ""
+        body_pos = raw_html.lower().find("<body")
+        body_slice = raw_html[body_pos : body_pos + 8000] if body_pos >= 0 else raw_html[:8000]
+        if _text_has_sciaudit_dossier_header(re.sub(r"<[^>]+>", " ", body_slice)):
+            return []
         segs = extract_html_segments(path)
         return [] if _is_sciaudit_self_generated_dossier(segs) else segs
     return []

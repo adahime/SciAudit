@@ -531,9 +531,15 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertEqual(len(batch_res["report"].alerts), 1)
             default_rep_dir = paper_dir / "SciAudit_Reports" / "My_Submission"
             shutil.copytree(rep_dir, default_rep_dir)
-            # Also drop a custom-named copy of the HTML & PDF dossier directly in the root folder
+            # Also drop custom-named copies of HTML, batch PDF, and pure-stdlib EN/ZH PDFs in the root folder
+            from sciaudit.core.dual_track_compiler import build_frozen_audit_ledger
+            from sciaudit.core.dual_track_renderers import write_minimal_deterministic_pdf
+
             shutil.copy2(batch_res["files"]["report_html_en"], paper_dir / "custom_saved_report.html")
             shutil.copy2(batch_res["files"]["dossier_pdf_en"], paper_dir / "custom_saved_dossier.pdf")
+            led_orig = build_frozen_audit_ledger([paper_dir], report=batch_res["report"])
+            write_minimal_deterministic_pdf(led_orig, paper_dir / "custom_stdlib_en.pdf", lang="en")
+            write_minimal_deterministic_pdf(led_orig, paper_dir / "custom_stdlib_zh.pdf", lang="zh")
 
             # 2. Author fixes the original manuscript P-value
             ms.write_text(
