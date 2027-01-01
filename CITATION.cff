@@ -4,7 +4,7 @@ type: software
 title: "SciAudit: Deterministic Offline Static Analyzer for Scientific Manuscripts, Spreadsheets, and Code"
 version: "1.2.0"
 doi: "10.5281/zenodo.24752563"
-date-released: 2026-12-05
+date-released: 2027-01-01
 url: "https://adahime.github.io/"
 repository-code: "https://github.com/adahime/SciAudit"
 license: Apache-2.0

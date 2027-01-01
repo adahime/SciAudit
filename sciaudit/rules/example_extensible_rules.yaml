@@ -1,4 +1,4 @@
-# SciAudit v1.0 Declarative Scientific Rule Pack — Example Extensible YAML Rules
+# SciAudit Declarative Scientific Rule Pack — Example Extensible YAML Rules
 # Pure-stdlib YAML-subset format parsed by sciaudit.core.rule_dsl (zero PyYAML needed).
 # External contributors can pass custom packs via:
 #   python -m sciaudit scan <repo> --rules path/to/my_discipline_rules.yaml

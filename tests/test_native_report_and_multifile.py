@@ -458,6 +458,58 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             rep_pw = audit_targets([prism_whisker_wb])
             self.assertEqual(rep_pw.alerts, [], f"Expected 0 alerts on Prism/boxplot, got: {rep_pw.alerts}")
 
+    def test_outsider_cli_ux_and_cloned_self_guard(self) -> None:
+        """Verify cloned-repo self-guard, precheck filename formatting, --help shell listing, and typo paths."""
+        import contextlib
+        import io
+
+        from sciaudit.cli import _build_parser, _normalize_argv
+        from sciaudit.cli import main as cli_main
+        from sciaudit.engine import is_sciaudit_self_target
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1. Separate cloned SciAudit source tree triggers self-guard even outside _SCIAUDIT_PKG_DIR
+            fake_clone = root / "SciAudit_Clone"
+            (fake_clone / "sciaudit" / "core").mkdir(parents=True)
+            (fake_clone / "sciaudit" / "engine.py").write_text("# engine\n", encoding="utf-8")
+            (fake_clone / "sciaudit" / "core" / "taint_ast.py").write_text("# taint\n", encoding="utf-8")
+            (fake_clone / "sciaudit" / "core" / "statcheck.py").write_text("# stat\n", encoding="utf-8")
+            sibling_data = fake_clone / "benchmarks"
+            sibling_data.mkdir()
+            self.assertTrue(is_sciaudit_self_target(fake_clone))
+            self.assertTrue(is_sciaudit_self_target(fake_clone / "sciaudit"))
+            self.assertTrue(is_sciaudit_self_target(fake_clone / "sciaudit" / "core" / "statcheck.py"))
+            self.assertFalse(is_sciaudit_self_target(sibling_data))
+
+            # 2. --help includes `shell` subcommand
+            help_text = _build_parser().format_help()
+            self.assertIn("shell", help_text)
+
+            # 3. Bare nonexistent folder routes to scan with clean FileNotFoundError instead of argparse invalid choice
+            self.assertEqual(_normalize_argv(["nonexistent_folder_xyz"]), ["scan", "nonexistent_folder_xyz"])
+            self.assertEqual(
+                _normalize_argv(["nonexistent_folder_xyz", "--mode", "fast-gate"]),
+                ["scan", "nonexistent_folder_xyz", "--mode", "fast-gate"],
+            )
+            self.assertEqual(_normalize_argv(["scna", "./foo"]), ["scna", "./foo"])
+
+            # 4. `precheck` output includes BOTH filename and location (never swallows filename)
+            sub_dir = root / "paper_precheck"
+            sub_dir.mkdir()
+            (sub_dir / "paper.xml").write_text(
+                "<article><body><p>Test: t(24) = 0.50, P = 0.0012.</p></body></article>",
+                encoding="utf-8",
+            )
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = cli_main(["precheck", str(sub_dir)])
+            self.assertEqual(rc, 2)
+            out_txt = buf.getvalue()
+            self.assertIn("paper.xml", out_txt)
+            self.assertIn("body_p1", out_txt)
+
 
 if __name__ == "__main__":
     unittest.main()

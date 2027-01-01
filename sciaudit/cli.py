@@ -156,6 +156,16 @@ def _build_parser() -> argparse.ArgumentParser:
     prof_p.add_argument("--include-tests", action="store_true")
     prof_p.add_argument("--no-recursive", action="store_true")
 
+    shell_p = sub.add_parser(
+        "shell",
+        help="Launch the interactive drag-and-drop verification console (default when run with no arguments).",
+    )
+    shell_p.add_argument(
+        "targets",
+        nargs="*",
+        help="Optional initial files, folders, or archives to audit immediately on launch.",
+    )
+
     return parser
 
 
@@ -378,6 +388,8 @@ def _normalize_argv(argv: Sequence[str] | None) -> list[str]:
             or "/" in raw[0]
             or "\\" in raw[0]
             or Path(raw[0]).suffix != ""
+            or len(raw) == 1
+            or raw[1].startswith("-")
         )
     ):
         return ["scan", *raw]
@@ -436,7 +448,10 @@ def _run_export_or_batch_cmd(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     _configure_stdio()
     norm_args = _normalize_argv(argv)
-    if not norm_args or norm_args[0] in ("shell", "console"):
+    if not norm_args or (
+        norm_args[0] in ("shell", "console")
+        and not any(tok in ("-h", "--help") for tok in norm_args[1:])
+    ):
         from .core.tui_console import run_interactive_console
 
         init_tgts = [t for t in norm_args[1:] if not t.startswith("-")] if len(norm_args) > 1 else None
@@ -500,9 +515,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                     f"(files scanned: {gate['files_scanned']}, runtime: {gate['runtime_ms']:.1f} ms)"
                 )
                 for a in gate["blocking_alerts"][:20]:
+                    loc = (
+                        f"{a['file']} ({a['location']})"
+                        if a.get("location") and a.get("file")
+                        else (a.get("file") or a.get("location") or "")
+                    )
                     _safe_print(
                         f"  [{a['severity']}/{a['priority']}] {a['rule_id']}: {a['title']}\n"
-                        f"      at {a.get('location') or a.get('file')}\n"
+                        f"      at {loc}\n"
                         f"      {a['message']}"
                     )
         return 2 if gate["deterministic_p0_count"] > 0 else 0

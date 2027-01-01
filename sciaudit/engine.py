@@ -57,6 +57,19 @@ _SCIAUDIT_REPO_ROOT: Path | None = (
 )
 
 
+def _looks_like_sciaudit_source_tree(resolved: Path) -> bool:
+    """Detect a separate checked-out or extracted copy of SciAudit's own source tree."""
+    for root in (resolved, *resolved.parents):
+        pkg_dir = root / "sciaudit"
+        if (
+            (pkg_dir / "engine.py").is_file()
+            and (pkg_dir / "core" / "taint_ast.py").is_file()
+            and (pkg_dir / "core" / "statcheck.py").is_file()
+        ):
+            return resolved == root or resolved == pkg_dir or pkg_dir in resolved.parents
+    return False
+
+
 def is_sciaudit_self_target(target: str | Path) -> bool:
     """Return True when `target` points to SciAudit's own package or repository root."""
     try:
@@ -67,7 +80,7 @@ def is_sciaudit_self_target(target: str | Path) -> bool:
         return True
     if _SCIAUDIT_REPO_ROOT is not None and resolved == _SCIAUDIT_REPO_ROOT:
         return True
-    return False
+    return _looks_like_sciaudit_source_tree(resolved)
 
 _HIGH_CONFIDENCE_RULE_IDS: frozenset[str] = frozenset(
     {

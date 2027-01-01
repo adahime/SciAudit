@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "sciaudit"
 version = "1.2.0"
 description = "Deterministic cross-discipline static analyzer for scientific code, Source Data (.xlsx/.csv formulas & bounds), and manuscripts (Python stdlib + NumPy only)."
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     { name = "Xingyu Zhang" },
 ]
