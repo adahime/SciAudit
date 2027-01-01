@@ -61,7 +61,7 @@ Priority triage : P0=3, P1=0, P2=0 (high-confidence P0+P1=3)
 
 ### Domain Profiles
 
-By default (`--profiles auto`), SciAudit fingerprints imports, file extensions, and table headers to enable matching domain rules alongside core checks:
+By default (`--profiles auto`), SciAudit automatically detects the study's discipline(s) from imports, file extensions, and table headers to enable matching domain rules alongside core checks; you can also select one or more profiles manually via the CLI (e.g., `--profiles omics_bio,clinical`):
 
 | Profile | Scope | Representative Checks |
 |---|---|---|
@@ -82,7 +82,7 @@ sciaudit shell
 # One-step batch export: bilingual .xlsx ledgers, .html reports, .pdf dossiers & SARIF
 sciaudit batch ./submission_bundle --out-dir ./reports --lang both
 
-# Editorial pre-submission gate (PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC)
+# Pre-submission triage check (PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC)
 sciaudit precheck ./submission_bundle
 
 # Editorial triage / CI mode: report deterministic P0 findings only

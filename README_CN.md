@@ -64,7 +64,7 @@ Priority triage : P0=3, P1=0, P2=0 (high-confidence P0+P1=3)
 
 ### 学科规则集
 
-默认模式（`--profiles auto`）会根据导入库、特征文件后缀与表头字段自动挂载对应学科规则：
+默认模式（`--profiles auto`）会根据导入库、特征文件后缀与表头字段自动识别所属学科并启用对应规则集，也支持在命令行通过 `--profiles` 手动指定单个或多个学科（如 `--profiles omics_bio,clinical`）：
 
 | 规则集 | 适用领域 | 典型检查项 | 
 | ----- | ----- | ----- | 
@@ -85,7 +85,7 @@ sciaudit shell
 # 一键批量导出中英双语 .xlsx 台账、.html 报告、.pdf 卷宗与 SARIF
 sciaudit batch ./submission_bundle --out-dir ./reports --lang both
 
-# 编辑部投稿前闸门裁决（PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC）
+# 投稿前初筛检查（输出 PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC）
 sciaudit precheck ./submission_bundle
 
 # 编辑部初筛 / CI 模式：仅输出确定性 P0 问题
