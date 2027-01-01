@@ -46,6 +46,12 @@ Priority triage : P0=3, P1=0, P2=0 (high-confidence P0+P1=3)
       Reported `t(73) = -0.84, P = 0.0403` contradicts exact two-sided recalculation `P = 0.4037` (rounding-tolerant bounds: [0.4009, 0.4064]), flipping statistical significance at α = 0.05.
 ```
 
+<p align="center">
+  <img src="docs/assets/sample_report_zh.png" alt="SciAudit PDF 报告示例" width="100%">
+  <br>
+  <sub><em><code>sciaudit batch</code> 在本地导出的 PDF 报告示例（基于合成演示包）。</em></sub>
+</p>
+
 ## 核查范围
 
 * **源数据电子表格（`.xlsx`、`.csv`、`.tsv`）** — 无需安装 Excel 或 `pandas`，直接流式解析 OOXML 单元格底层公式与显示缓存值，识别数值修改后未重算的缓存矛盾、同行同列公式拖拽错位或区间截断、汇总漏算末尾补录行、残留公式报错符（`#REF!`、`#DIV/0!`）以及越界概率与置信区间。

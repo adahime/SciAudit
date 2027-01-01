@@ -46,6 +46,12 @@ Priority triage : P0=3, P1=0, P2=0 (high-confidence P0+P1=3)
       Reported `t(73) = -0.84, P = 0.0403` contradicts exact two-sided recalculation `P = 0.4037` (rounding-tolerant bounds: [0.4009, 0.4064]), flipping statistical significance at α = 0.05.
 ```
 
+<p align="center">
+  <img src="docs/assets/sample_report_en.png" alt="SciAudit PDF report example" width="100%">
+  <br>
+  <sub><em>Sample PDF report exported locally by <code>sciaudit batch</code> (synthetic demo bundle).</em></sub>
+</p>
+
 ## What SciAudit Checks
 
 - **Source Data spreadsheets (`.xlsx`, `.csv`, `.tsv`)** — Streams OOXML cell formulas and cached values directly without Excel or `pandas`, flagging stale or overwritten formula caches, drifted or truncated summary ranges, omitted trailing sample rows, unresolved formula errors (`#REF!`, `#DIV/0!`), and out-of-range probabilities or confidence intervals.
