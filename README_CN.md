@@ -88,7 +88,7 @@ sciaudit batch ./submission_bundle --out-dir ./reports --lang both
 # 投稿前初筛检查（输出 PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC）
 sciaudit precheck ./submission_bundle
 
-# 编辑部初筛 / CI 模式：仅输出确定性 P0 问题
+# 快速初筛 / CI 模式：仅输出 P0 级高置信错误
 sciaudit ./submission_bundle --mode fast-gate
 
 # 显式指定单个或多个学科规则集
