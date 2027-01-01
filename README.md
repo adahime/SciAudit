@@ -85,7 +85,7 @@ sciaudit batch ./submission_bundle --out-dir ./reports --lang both
 # Pre-submission triage check (PASS / HOLD_FOR_REVIEW / BLOCK_P0_DETERMINISTIC)
 sciaudit precheck ./submission_bundle
 
-# Editorial triage / CI mode: report deterministic P0 findings only
+# Fast triage / CI mode: report P0 high-priority alerts only
 sciaudit ./submission_bundle --mode fast-gate
 
 # Lock explicit domain profile(s)
