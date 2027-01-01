@@ -591,7 +591,19 @@ def _collect_ledger_manifest(
 ) -> tuple[list[SourceManifestEntry], Path | None, str]:
     import shutil
 
+    from ..profiler import is_os_or_office_temp_file, is_sciaudit_generated_artifact
     from .archive_scan import has_nested_archives, is_supported_archive, stage_targets_workspace
+
+    def _keep_manifest_file(fp: Path, base: Path) -> bool:
+        if not fp.is_file() or fp.name.startswith("."):
+            return False
+        if is_os_or_office_temp_file(fp) or is_sciaudit_generated_artifact(fp):
+            return False
+        try:
+            rel_parts = fp.relative_to(base).parts
+        except ValueError:
+            rel_parts = fp.parts
+        return not any(part.lower() in {"__macosx", "sciaudit_reports"} for part in rel_parts)
 
     multi = len(targets) > 1
     single = targets[0]
@@ -600,7 +612,7 @@ def _collect_ledger_manifest(
 
     needs_stage = multi or is_supported_archive(single)
     if not needs_stage and single.is_dir():
-        raw_files = sorted(p for p in single.rglob("*") if p.is_file() and not p.name.startswith("."))
+        raw_files = sorted(p for p in single.rglob("*") if _keep_manifest_file(p, single))
         needs_stage = has_nested_archives(raw_files)
     else:
         raw_files = [single] if single.is_file() else []
@@ -625,7 +637,7 @@ def _collect_ledger_manifest(
     tmp_dir, scan_root, path_remap, _, _ = stage_targets_workspace(targets)
     try:
         staged_files = sorted(
-            p for p in scan_root.rglob("*") if p.is_file() and not p.name.startswith(".")
+            p for p in scan_root.rglob("*") if _keep_manifest_file(p, scan_root)
         )
         entries = []
         for fp in staged_files[:max_entries]:

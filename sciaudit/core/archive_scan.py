@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from ..profiler import is_os_or_office_temp_file, is_sciaudit_generated_artifact
 from ..types import AuditReport
 
 _MAX_ZIP_UNCOMPRESSED_BYTES = 2 * 1024 * 1024 * 1024
@@ -139,15 +140,20 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 
 def _is_junk_archive_member(member_name: str) -> bool:
     parts = Path(member_name).parts
-    if "__MACOSX" in parts:
+    if any(p.lower() == "__macosx" for p in parts):
         return True
-    bn = Path(member_name).name
-    return bn == ".DS_Store" or bn.startswith("._")
+    return is_os_or_office_temp_file(Path(member_name))
 
 
 def _unwrap_single_root_dir(extract_dir: Path) -> Path:
     """If `extract_dir` contains only a single directory (ignoring `__MACOSX`), descend into it."""
-    entries = [p for p in extract_dir.iterdir() if p.name != "__MACOSX" and not p.name.startswith(".")]
+    entries = [
+        p
+        for p in extract_dir.iterdir()
+        if p.name.lower() != "__macosx"
+        and not p.name.startswith(".")
+        and not is_os_or_office_temp_file(p)
+    ]
     if len(entries) == 1 and entries[0].is_dir():
         return entries[0]
     return extract_dir
@@ -385,7 +391,12 @@ def _stage_directory_into_slot(
         cur_dst = dst_dir if rel_dir == Path(".") else (dst_dir / rel_dir)
         cur_dst.mkdir(parents=True, exist_ok=True)
 
-        files_here = [cur_src / fn for fn in sorted(filenames)]
+        files_here = [
+            cur_src / fn
+            for fn in sorted(filenames)
+            if not is_sciaudit_generated_artifact(cur_src / fn)
+            and not is_os_or_office_temp_file(cur_src / fn)
+        ]
         archives_here = [
             p for p in files_here if is_supported_archive(p) and not _is_skippable_nested_data_tar(p)
         ]

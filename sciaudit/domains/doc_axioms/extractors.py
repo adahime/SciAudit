@@ -314,12 +314,22 @@ def extract_xml_segments(path: Path) -> list[TextSegment]:
 # 2. WORD OPENXML EXTRACTOR (`.docx`, PURE STDLIB)
 # =============================================================================
 
+def _strip_docx_deleted_revisions(root: ET.Element) -> None:
+    """Remove Word Track Changes deleted/moved-from nodes (`<w:del>`, `<w:moveFrom>`, `<w:delText>`)."""
+    for parent in list(root.iter()):
+        for child in list(parent):
+            local = child.tag.split("}")[-1].lower()
+            if local in ("del", "movefrom", "deltext"):
+                parent.remove(child)
+
+
 def extract_docx_segments(path: Path) -> list[TextSegment]:
     segments: list[TextSegment] = []
     with zipfile.ZipFile(path) as zf:
         if "word/document.xml" not in zf.namelist():
             return segments
         root = ET.fromstring(zf.read("word/document.xml"))
+    _strip_docx_deleted_revisions(root)
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 
     # Blank out superscript runs so `0.85¹` never merges into `0.851`

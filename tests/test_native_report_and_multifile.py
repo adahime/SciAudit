@@ -6,6 +6,7 @@ import io
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -551,6 +552,137 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             rep_after = audit_targets([paper_dir])
             self.assertEqual(rep_after.alerts, [], f"Self-generated reports leaked alerts: {rep_after.alerts}")
             self.assertEqual(rep_after.to_gate_decision()["decision"], "PASS")
+
+    def test_office_lock_and_os_junk_files_ignored_everywhere(self) -> None:
+        """Open Excel/Word `~$` lock files, LibreOffice locks, and macOS `._` junk must never trigger BadZipFile."""
+        from sciaudit.core.dual_track_compiler import build_frozen_audit_ledger
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sub_dir = root / "Live_Office_Folder"
+            sub_dir.mkdir()
+            (sub_dir / "Source_Data.csv").write_text(
+                "metric,estimate,ci_low,ci_high\nAUC,0.82,0.75,0.89\n",
+                encoding="utf-8",
+            )
+            (sub_dir / "manuscript.xml").write_text(
+                "<article><body><p>Outcome did not differ (t(73) = -0.84, P = 0.4037).</p></body></article>",
+                encoding="utf-8",
+            )
+            # Simulate active Microsoft Office / LibreOffice lock files + macOS Finder junk
+            fake_lock = b"\x05Author\x00" + b"\x00" * 158
+            (sub_dir / "~$Source_Data.xlsx").write_bytes(fake_lock)
+            (sub_dir / "~$Manuscript_v2.docx").write_bytes(fake_lock)
+            (sub_dir / ".~lock.Source_Data.xlsx#").write_text("Author,host,2027-01-01;", encoding="utf-8")
+            (sub_dir / "._Source_Data.xlsx").write_bytes(b"\x00\x05\x16\x07Mac OS X")
+            mac_dir = sub_dir / "__MACOSX"
+            mac_dir.mkdir()
+            (mac_dir / "._Source_Data.xlsx").write_bytes(b"\x00\x05\x16\x07Mac OS X")
+
+            rep = audit_targets([sub_dir])
+            self.assertEqual(rep.parse_errors, [], f"Office lock files caused parse errors: {rep.parse_errors}")
+            self.assertEqual(rep.alerts, [])
+            self.assertEqual(rep.to_gate_decision()["decision"], "PASS")
+
+            # CLI exit code must be 0 (not 1 from BadZipFile)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main(["scan", str(sub_dir)])
+            self.assertEqual(rc, 0)
+
+            # Frozen ledger manifest must also exclude lock/junk files
+            ledger = build_frozen_audit_ledger([sub_dir], report=rep)
+            manifest_paths = [e.relative_path for e in ledger.manifest]
+            self.assertEqual(len(manifest_paths), 2, manifest_paths)
+            self.assertFalse(any("~$" in p or "._" in p or "__MACOSX" in p for p in manifest_paths), manifest_paths)
+
+            # Same guarantee when zipped while Office is open
+            zpath = root / "Zipped_While_Open.zip"
+            with zipfile.ZipFile(zpath, "w") as zf:
+                zf.writestr("paper/manuscript.xml", "<article><body><p>Result: t(73) = -0.84, P = 0.4037.</p></body></article>")
+                zf.writestr("paper/~$Source_Data.xlsx", fake_lock)
+                zf.writestr("paper/~$Manuscript_v2.docx", fake_lock)
+                zf.writestr("__MACOSX/paper/._Source_Data.xlsx", b"\x00\x05\x16\x07Mac OS X")
+            rep_zip = audit_targets([zpath])
+            self.assertEqual(rep_zip.parse_errors, [], f"Zipped Office lock files caused errors: {rep_zip.parse_errors}")
+            self.assertEqual(rep_zip.alerts, [])
+            self.assertEqual(rep_zip.to_gate_decision()["decision"], "PASS")
+
+    def test_docx_track_changes_deleted_revisions_ignored(self) -> None:
+        """Word Track Changes `<w:del>` / `<w:moveFrom>` old errors must be stripped while `<w:ins>` stays audited."""
+        from sciaudit.domains.doc_axioms.extractors import extract_docx_segments
+
+        w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1. Revised .docx: old wrong P-value & impossible CIs are in <w:del> / <w:moveFrom>, fixed values in <w:ins> / <w:moveTo>
+            fixed_docx = root / "manuscript_track_changes_fixed.docx"
+            doc_xml_fixed = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="{w_ns}">
+  <w:body>
+    <w:p>
+      <w:r><w:t>Primary outcome did not differ (t(73) = -0.84, P = </w:t></w:r>
+      <w:del w:id="1" w:author="Reviewer"><w:r><w:delText>0.0403</w:delText></w:r></w:del>
+      <w:ins w:id="2" w:author="Author"><w:r><w:t>0.4037</w:t></w:r></w:ins>
+      <w:r><w:t>).</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t>Secondary hazard ratio was </w:t></w:r>
+      <w:moveFrom w:id="3"><w:r><w:t>3.12 (95% CI: 0.92-2.87)</w:t></w:r></w:moveFrom>
+      <w:moveTo w:id="4"><w:r><w:t>1.82 (95% CI: 0.92-2.87)</w:t></w:r></w:moveTo>
+      <w:r><w:t>.</w:t></w:r>
+    </w:p>
+    <w:tbl>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>Endpoint</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>OR (95% CI)</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>Mortality</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p>
+          <w:del w:id="5"><w:r><w:delText>4.50 (1.10-2.90)</w:delText></w:r></w:del>
+          <w:ins w:id="6"><w:r><w:t>1.95 (1.10-2.90)</w:t></w:r></w:ins>
+        </w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+  </w:body>
+</w:document>"""
+            with zipfile.ZipFile(fixed_docx, "w") as zf:
+                zf.writestr("word/document.xml", doc_xml_fixed)
+
+            segs = extract_docx_segments(fixed_docx)
+            joined = " ".join(s.text for s in segs)
+            self.assertIn("0.4037", joined)
+            self.assertNotIn("0.0403", joined)
+            self.assertIn("1.82", joined)
+            self.assertNotIn("3.12", joined)
+            self.assertIn("1.95", joined)
+            self.assertNotIn("4.50", joined)
+
+            rep_fixed = audit_targets([fixed_docx])
+            self.assertEqual(rep_fixed.parse_errors, [])
+            self.assertEqual(rep_fixed.alerts, [], f"Deleted Track Changes text triggered alerts: {rep_fixed.alerts}")
+            self.assertEqual(rep_fixed.to_gate_decision()["decision"], "PASS")
+
+            # 2. Negative control: an active wrong P-value inside <w:ins> must still be flagged!
+            bad_ins_docx = root / "manuscript_active_ins_error.docx"
+            doc_xml_bad = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="{w_ns}">
+  <w:body>
+    <w:p>
+      <w:r><w:t>Primary outcome differed (t(73) = -0.84, P = </w:t></w:r>
+      <w:ins w:id="7" w:author="Author"><w:r><w:t>0.0403</w:t></w:r></w:ins>
+      <w:r><w:t>).</w:t></w:r>
+    </w:p>
+  </w:body>
+</w:document>"""
+            with zipfile.ZipFile(bad_ins_docx, "w") as zf:
+                zf.writestr("word/document.xml", doc_xml_bad)
+
+            rep_bad = audit_targets([bad_ins_docx])
+            rule_ids = {a.rule_id for a in rep_bad.alerts}
+            self.assertIn("DOC-STAT-006", rule_ids)
 
 
 if __name__ == "__main__":

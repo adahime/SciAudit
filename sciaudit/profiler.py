@@ -61,6 +61,7 @@ DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
         "archive",
         "deprecated",
         "sciaudit_reports",
+        "__macosx",
     }
 )
 
@@ -91,6 +92,7 @@ ALWAYS_SKIP_DIRS: frozenset[str] = frozenset(
         "external_libs",
         "extern",
         "sciaudit_reports",
+        "__macosx",
     }
 )
 
@@ -107,6 +109,18 @@ _SCIAUDIT_GENERATED_ARTIFACT_RE = re.compile(
 def is_sciaudit_generated_artifact(path: Path) -> bool:
     """Return True when `path` matches a native report artifact emitted by SciAudit itself."""
     return bool(_SCIAUDIT_GENERATED_ARTIFACT_RE.search(path.name))
+
+
+def is_os_or_office_temp_file(path: Path) -> bool:
+    """Return True for Office/LibreOffice lock files and OS Finder/Explorer junk files."""
+    name = path.name
+    return (
+        name.startswith("~$")
+        or name.startswith(".~lock.")
+        or name.startswith("._")
+        or name == ".DS_Store"
+        or name.lower() == "thumbs.db"
+    )
 
 _TEST_ONLY_DIRS: frozenset[str] = frozenset({"tests", "test", "testing"})
 
@@ -291,7 +305,11 @@ def discover_project_files(
 
     if not recursive:
         for entry in sorted(p_root.iterdir()):
-            if entry.is_file() and not is_sciaudit_generated_artifact(entry):
+            if (
+                entry.is_file()
+                and not is_sciaudit_generated_artifact(entry)
+                and not is_os_or_office_temp_file(entry)
+            ):
                 kept.append(entry)
             elif entry.is_dir() and entry.name.lower() in skip_names:
                 skipped_dirs.append(entry.name)
@@ -313,7 +331,7 @@ def discover_project_files(
 
         for fname in sorted(filenames):
             fpath = Path(dirpath) / fname
-            if not is_sciaudit_generated_artifact(fpath):
+            if not is_sciaudit_generated_artifact(fpath) and not is_os_or_office_temp_file(fpath):
                 kept.append(fpath)
 
     kept.sort()
@@ -339,7 +357,7 @@ def discover_project_files(
                     ]
                     for fname in sorted(filenames):
                         fpath = Path(dirpath) / fname
-                        if not is_sciaudit_generated_artifact(fpath):
+                        if not is_sciaudit_generated_artifact(fpath) and not is_os_or_office_temp_file(fpath):
                             recovered.append(fpath)
             if any(fp.suffix.lower() in _CODE_EXTS for fp in recovered):
                 kept.extend(recovered)
