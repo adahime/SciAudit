@@ -3,9 +3,9 @@
 [![CI](https://github.com/adahime/SciAudit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adahime/SciAudit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752562.svg)](https://doi.org/10.5281/zenodo.24752562)
 
-**English** | [简体中文](README_CN.md) | [Online Auditor](https://adahime.github.io/) | [Public Findings Register](https://doi.org/10.5281/zenodo.24752563) | [Publisher Integration](PUBLISHER_INTEGRATION.md) | [Changelog](CHANGELOG.md)
+**English** | [简体中文](README_CN.md) | [Online Auditor](https://adahime.github.io/) | [Public Findings Register](https://doi.org/10.5281/zenodo.24752562) | [Publisher Integration](PUBLISHER_INTEGRATION.md) | [Changelog](CHANGELOG.md)
 
 [![Launch Online Auditor](https://img.shields.io/badge/Launch_Online_Auditor-Drag_%26_Drop_%C2%B7_Runs_Locally_in_Browser-059669?style=for-the-badge)](https://adahime.github.io/)
 
@@ -123,7 +123,7 @@ Post-publication forensic modules — including raw OpenXML provenance inspectio
 
 ## Public Findings
 
-- **[196-Article Flagship Register](https://doi.org/10.5281/zenodo.24752563)** (Zenodo `10.5281/zenodo.24752563`) — Manually verified Version-of-Record defects across 68 articles in *Nature*, *Science*, and *Cell* and a uniform random sample of 3,500 articles in *NEJM*, *JAMA*, *The Lancet*, and *The BMJ* (`128 / 3,500`, `3.66%`).
+- **[196-Article Flagship Register](https://doi.org/10.5281/zenodo.24752562)** (Zenodo `10.5281/zenodo.24752562`) — Manually verified Version-of-Record defects across 68 articles in *Nature*, *Science*, and *Cell* and a uniform random sample of 3,500 articles in *NEJM*, *JAMA*, *The Lancet*, and *The BMJ* (`128 / 3,500`, `3.66%`).
 - **[Cross-Discipline Q1 Audit](https://doi.org/10.5281/zenodo.24581040) & [CNS 34-Case Advisory](advisory-2026-11-28/)** — 216 reproducible defects across 8,572 studies in seven disciplines, plus standalone verification scripts for published code benchmarks.
 - **[Clinical Software Remediation](https://doi.org/10.5281/zenodo.24527280)** — Private line-level disclosure of a sex-encoding inversion and `abs()` sign-stripping defect in `CKMAIcalc`, verified and patched upstream within six hours.
 

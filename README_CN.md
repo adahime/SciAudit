@@ -3,9 +3,9 @@
 [![CI](https://github.com/adahime/SciAudit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adahime/SciAudit/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752563.svg)](https://doi.org/10.5281/zenodo.24752563)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24752562.svg)](https://doi.org/10.5281/zenodo.24752562)
 
-[English](README.md) | **简体中文** | [在线核验](https://adahime.github.io/) | [公开实证台账](https://doi.org/10.5281/zenodo.24752563) | [出版商与机构对接](PUBLISHER_INTEGRATION.md) | [更新日志](CHANGELOG.md)
+[English](README.md) | **简体中文** | [在线核验](https://adahime.github.io/) | [公开实证台账](https://doi.org/10.5281/zenodo.24752562) | [出版商与机构对接](PUBLISHER_INTEGRATION.md) | [更新日志](CHANGELOG.md)
 
 [![在线一键核验](https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%B8%80%E9%94%AE%E6%A0%B8%E9%AA%8C-%E6%B5%8F%E8%A7%88%E5%99%A8%E7%BA%AF%E6%9C%AC%E5%9C%B0%E6%8B%96%E6%8B%BD%E8%BF%90%E8%A1%8C-059669?style=for-the-badge)](https://adahime.github.io/)
 
@@ -126,7 +126,7 @@ sciaudit ./submission_bundle --rules custom_rules.yaml
 
 ## 公开实证记录
 
-* [**196 篇顶刊实证台账**](https://doi.org/10.5281/zenodo.24752563)（Zenodo `10.5281/zenodo.24752563`）— 人工逐项复核的正式出版版（VoR）缺陷记录，涵盖 *Nature*、*Science*、*Cell* 正刊 68 篇，以及 *NEJM*、*JAMA*、*The Lancet*、*The BMJ* 四大医学顶刊 3,500 篇均匀随机抽样中的 128 篇（`3.66%`）。
+* [**196 篇顶刊实证台账**](https://doi.org/10.5281/zenodo.24752562)（Zenodo `10.5281/zenodo.24752562`）— 人工逐项复核的正式出版版（VoR）缺陷记录，涵盖 *Nature*、*Science*、*Cell* 正刊 68 篇，以及 *NEJM*、*JAMA*、*The Lancet*、*The BMJ* 四大医学顶刊 3,500 篇均匀随机抽样中的 128 篇（`3.66%`）。
 
 * [**跨七大学科 Q1 审计**](https://doi.org/10.5281/zenodo.24581040) **与 [CNS 34 例代码公报](advisory-2026-11-28/)** — 8,572 篇已发表研究中的 216 例可复现缺陷及配套独立验真脚本。
 

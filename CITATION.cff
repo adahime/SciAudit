@@ -3,7 +3,7 @@ message: "If you use SciAudit or its verified audit registers in your research, 
 type: software
 title: "SciAudit: Deterministic Offline Static Analyzer for Scientific Manuscripts, Spreadsheets, and Code"
 version: "1.2.0"
-doi: "10.5281/zenodo.24752563"
+doi: "10.5281/zenodo.24752562"
 date-released: 2027-01-01
 url: "https://adahime.github.io/"
 repository-code: "https://github.com/adahime/SciAudit"

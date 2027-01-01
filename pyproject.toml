@@ -26,7 +26,7 @@ pdf = [
 [project.urls]
 Homepage = "https://adahime.github.io/"
 Repository = "https://github.com/adahime/SciAudit"
-"Flagship 196-Paper Register" = "https://doi.org/10.5281/zenodo.24752563"
+"Flagship 196-Paper Register" = "https://doi.org/10.5281/zenodo.24752562"
 "Empirical Q1 Archive" = "https://doi.org/10.5281/zenodo.24581040"
 "Earlier CNS Archive" = "https://doi.org/10.5281/zenodo.24617211"
 "Publisher Integration" = "https://github.com/adahime/SciAudit/blob/main/PUBLISHER_INTEGRATION.md"
