@@ -510,6 +510,42 @@ class TestNativeReportsMultifileAndStackedTopology(unittest.TestCase):
             self.assertIn("paper.xml", out_txt)
             self.assertIn("body_p1", out_txt)
 
+    def test_rescan_after_batch_export_never_flags_self_generated_reports(self) -> None:
+        """Fixing a manuscript after `batch --out-dir ./reports` must PASS without rescanning SciAudit reports."""
+        import shutil
+
+        from sciaudit.core.tui_console import run_drop_batch_export
+
+        with tempfile.TemporaryDirectory() as tmp:
+            paper_dir = Path(tmp) / "My_Submission"
+            paper_dir.mkdir()
+            ms = paper_dir / "manuscript.xml"
+            ms.write_text(
+                "<article><body><p>Outcome differed (t(73) = -0.84, P = 0.0403).</p></body></article>",
+                encoding="utf-8",
+            )
+
+            # 1. Run batch export into BOTH ./reports and ./SciAudit_Reports inside the submission folder
+            rep_dir = paper_dir / "reports"
+            batch_res = run_drop_batch_export([paper_dir], out_dir=rep_dir, lang="both")
+            self.assertEqual(len(batch_res["report"].alerts), 1)
+            default_rep_dir = paper_dir / "SciAudit_Reports" / "My_Submission"
+            shutil.copytree(rep_dir, default_rep_dir)
+            # Also drop a custom-named copy of the HTML & PDF dossier directly in the root folder
+            shutil.copy2(batch_res["files"]["report_html_en"], paper_dir / "custom_saved_report.html")
+            shutil.copy2(batch_res["files"]["dossier_pdf_en"], paper_dir / "custom_saved_dossier.pdf")
+
+            # 2. Author fixes the original manuscript P-value
+            ms.write_text(
+                "<article><body><p>Outcome did not differ (t(73) = -0.84, P = 0.4037).</p></body></article>",
+                encoding="utf-8",
+            )
+
+            # 3. Re-scanning the submission folder must cleanly PASS with 0 self-report P0 alerts
+            rep_after = audit_targets([paper_dir])
+            self.assertEqual(rep_after.alerts, [], f"Self-generated reports leaked alerts: {rep_after.alerts}")
+            self.assertEqual(rep_after.to_gate_decision()["decision"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

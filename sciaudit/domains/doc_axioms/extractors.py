@@ -704,14 +704,28 @@ def extract_pdf_segments(path: Path) -> list[TextSegment]:
     raise RuntimeError("Failed to parse PDF (" + "; ".join(backend_errors) + ")")
 
 
+def _is_sciaudit_self_generated_dossier(segments: list[TextSegment]) -> bool:
+    """Return True when extracted document text begins with SciAudit's own report header."""
+    if not segments:
+        return False
+    head = "\n".join(s.text for s in segments[:6])[:2500]
+    return (
+        "https://github.com/adahime/SciAudit" in head
+        and ("Engine: SciAudit" in head or "引擎: SciAudit" in head)
+        and ("Verification Report" in head or "核验报告" in head)
+    )
+
+
 def extract_document_segments(path: Path) -> list[TextSegment]:
     ext = path.suffix.lower()
     if ext == ".pdf":
-        return extract_pdf_segments(path)
+        segs = extract_pdf_segments(path)
+        return [] if _is_sciaudit_self_generated_dossier(segs) else segs
     if ext in {".xml", ".nxml", ".jats"}:
         return extract_xml_segments(path)
     if ext == ".docx":
         return extract_docx_segments(path)
     if ext in {".html", ".htm"}:
-        return extract_html_segments(path)
+        segs = extract_html_segments(path)
+        return [] if _is_sciaudit_self_generated_dossier(segs) else segs
     return []

@@ -60,6 +60,7 @@ DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
         "demo",
         "archive",
         "deprecated",
+        "sciaudit_reports",
     }
 )
 
@@ -89,8 +90,23 @@ ALWAYS_SKIP_DIRS: frozenset[str] = frozenset(
         "3rdparty",
         "external_libs",
         "extern",
+        "sciaudit_reports",
     }
 )
+
+_SCIAUDIT_GENERATED_ARTIFACT_RE = re.compile(
+    r"(?:_technical_dossier(?:_(?:en|zh))?\.pdf"
+    r"|_verification_report(?:_(?:en|zh))?\.html"
+    r"|_total_ledger(?:_(?:en|zh))?\.xlsx"
+    r"|_scan_report\.(?:json|sarif)"
+    r"|_sciaudit_verified_reports\.zip)$",
+    re.IGNORECASE,
+)
+
+
+def is_sciaudit_generated_artifact(path: Path) -> bool:
+    """Return True when `path` matches a native report artifact emitted by SciAudit itself."""
+    return bool(_SCIAUDIT_GENERATED_ARTIFACT_RE.search(path.name))
 
 _TEST_ONLY_DIRS: frozenset[str] = frozenset({"tests", "test", "testing"})
 
@@ -275,7 +291,7 @@ def discover_project_files(
 
     if not recursive:
         for entry in sorted(p_root.iterdir()):
-            if entry.is_file():
+            if entry.is_file() and not is_sciaudit_generated_artifact(entry):
                 kept.append(entry)
             elif entry.is_dir() and entry.name.lower() in skip_names:
                 skipped_dirs.append(entry.name)
@@ -296,7 +312,9 @@ def discover_project_files(
         dirnames[:] = kept_dirs
 
         for fname in sorted(filenames):
-            kept.append(Path(dirpath) / fname)
+            fpath = Path(dirpath) / fname
+            if not is_sciaudit_generated_artifact(fpath):
+                kept.append(fpath)
 
     kept.sort()
     skipped_dirs.sort()
@@ -320,7 +338,9 @@ def discover_project_files(
                         if dn.lower() not in fallback_skip and not dn.lower().endswith(".egg-info")
                     ]
                     for fname in sorted(filenames):
-                        recovered.append(Path(dirpath) / fname)
+                        fpath = Path(dirpath) / fname
+                        if not is_sciaudit_generated_artifact(fpath):
+                            recovered.append(fpath)
             if any(fp.suffix.lower() in _CODE_EXTS for fp in recovered):
                 kept.extend(recovered)
                 kept.sort()
